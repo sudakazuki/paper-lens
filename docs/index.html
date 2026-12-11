@@ -19,6 +19,21 @@
     <ul class="article-list">
       <li class="article-card">
         <figure class="article-card__thumb">
+          <a href="articles/2026-11-27-2611.38367-mrna-precipitation-population-balance-models.html">
+            <img src="assets/2026-11-27-2611.38367-mrna-precipitation-population-balance-models-cover.png"
+                 alt="「沈殿物の大きさは『合体と破砕の釣り合い』で決まる」を 3 つの区画で示すインフォグラフィック。1「2 つの仮説を比較」は、核生成＋成長（凝集・破砕なし）の成長モデル群と、一次核生成＋凝集＋破砕（成長なし）の凝集–破砕モデル群を並べ、大きい粒ほど衝突しやすく大きい粒ほど速く壊れる釣り合いで安定した大きさになることを示す。2「バッチ実験で選別」は、AIC（小さいほど良い）で両方の mRNA ともせん断凝集＋サイズ依存破砕の Θ(S,α)4 が最良であること、学習していない条件（COVID 0.36 g/L）の予測誤差が Θ(S,α)4 36.1、ブラウン凝集 116.8、成長 Θ6 380.0 であることを示す。3「連続装置の出口を予測」は、FLuc のバッチで校正したモデルを管型沈殿器（5 m・滞留時間 約 48 分）へ適用し、出口濃度 0.012 g/L（実測 0.01、95% バンド 0.008〜0.016 が実測値を含む）、出口の平均弦長 22.14 µm（実測 27.40、誤差 19%）、成長モデルの出口濃度は実測の 2.5〜4 倍であることを示す。">
+          </a>
+        </figure>
+        <div class="article-card__body">
+          <p class="article-card__date">2026-11-27</p>
+          <h2 class="article-card__title">
+            <a href="articles/2026-11-27-2611.38367-mrna-precipitation-population-balance-models.html">mRNA を沈殿で精製するとき、粒の大きさは何で決まるのか — 合体と破砕の釣り合いで説明し、バッチ実験だけで連続装置の出口を予測した母集団収支モデル</a>
+          </h2>
+          <p class="article-card__summary">mRNA の精製法の候補として、PEG6000 と食塩（NaCl）を加えて mRNA を固体として析出させる「沈殿」があります。本論文は、そこで生じる粒（沈殿物）の大きさの変化を、母集団収支モデル（population balance model, PBM）という数式モデルで機構的に表しました。2 種類の mRNA のバッチ実験データから、粒の大きさは「溶けた分子が粒の表面に積み重なって育つ（成長）」ではなく、「一次核生成＋流れによる衝突・合体（せん断凝集）＋大きい粒ほど速く壊れる破砕」の釣り合いで決まると結論づけています。さらに、小さな容器での回分実験だけで校正したモデルが、パラメータを合わせ直さずに、管の中を流しながら沈殿させる連続装置の出口の濃度と粒の大きさを予測できることを示しました。</p>
+        </div>
+      </li>
+      <li class="article-card">
+        <figure class="article-card__thumb">
           <a href="articles/2026-11-17-2611.23229-ambient-llms-data-efficient-sft-temperature-matching.html">
             <img src="assets/2026-11-17-2611.23229-ambient-llms-data-efficient-sft-temperature-matching-cover.png"
                  alt="「Ambient SFT — 高温で平滑化した『元のモデル』に寄り添わせて、少量データでも忘れない微調整」を 4 つの区画で示すインフォグラフィック。1「課題」は「少量データの SFT → 過学習・破滅的忘却」を示す。2「手法」は凍結した微調整前モデル（教師）と学習するモデル（生徒）の出力分布をそれぞれ温度 T で平滑化して KL で近づける図と、「損失 = SFT 損失 + λ × Temperature Matching 損失」の式を示す。3「温度 T の役割」は「T → ∞：通常の SFT」「T = 1：知識蒸留」「中間の T が良い」と示す。4「結果」は Qwen3-1.7B の指示チューニングで通常 SFT 比 +20.3%、ニュースへのドメイン適応で検証損失 1.99 → 1.68、計算コスト約 1.1 倍を並べる。">
