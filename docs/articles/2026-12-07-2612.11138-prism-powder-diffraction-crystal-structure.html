@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>粉末の回折パターンから結晶の立体構造を当てる — 回折計算で答え合わせしながら仮説を直す閉ループ AI「PRISM」 — paper-lens</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <p class="site-header__title"><a href="../index.html">paper-lens</a></p>
+    </div>
+  </header>
+
+  <main class="article">
+    <figure class="article__cover">
+      <img src="../assets/2026-12-07-2612.11138-prism-powder-diffraction-crystal-structure-cover.png"
+           alt="「粉末の回折パターンから結晶の立体構造を当てる — 回折計算で答え合わせしながら仮説を直す閉ループ AI『PRISM』」を 3 つの区画で示すインフォグラフィック。1「課題」は、結晶の 3 次元の情報が粉末回折では 1 次元の波形に押しつぶされ、位相が失われ、別々の反射が同じ角度付近に重なることを示す。2「手法：閉ループ」は、実測の回折パターンから、P-PXRD が対称性（空間群）の候補を順位付けし、G-PXRD が対称性を守りながら原子配置を生成し、計算した回折パターンを実測と比較する答え合わせを経て、ずれ方から仮説を直す（収束したら早めに打ち切り）流れを示す。3「結果：実測 206 件」は、学習に使っていない実測パターンでの Top-1（最上位の候補が正解）として、PRISM（空間群未知）の最高 44.7%、古典的手法 GALLOP-Pawley の最高 13.1%、FOX-PT（1,800 秒）の 6.3% を棒で比べ、古典的手法には事前に指数付けした格子・空間群の仮説を最大 8 個与えて比較したと注記する。下部の「残る課題」は、有機分子の粉末では Top-1 が 18.3% だが候補群の中に正解がある割合は 52.5% で、正解は作れているのに 1 位に選べていないことを示す。">
+    </figure>
+
+    <h1 class="article__title">粉末の回折パターンから結晶の立体構造を当てる — 回折計算で答え合わせしながら仮説を直す閉ループ AI「PRISM」</h1>
+    <div class="article__meta">
+      <span>公開日：2026-12-07</span>
+      <span>arXiv：2612.11138</span>
+      <span>カテゴリ：physics.chem-ph, cs.AI, cs.LG</span>
+      <span>著者：Wendi Cai, Fanyang Mo</span>
+    </div>
+
+    <div class="article__body">
+
+      <h2>この論文のひとことまとめ</h2>
+      <p>粉末に X 線を当てて得られる 1 本の波形（粉末 X 線回折パターン）から、結晶の 3 次元構造を復元する AI の枠組み「PRISM」を提案した論文です。結晶の対称性を予測するモデルと、対称性を守りながら原子配置を生成するモデルを組み合わせ、さらに「計算した回折パターンと実測を比べて仮説を直す」閉ループの制御役（エージェント）で包みました。有機分子の結晶、無機結晶、ポリマーや多孔性材料のような周期ネットワークまでを 1 つの枠組みで扱います。1,000 結晶の合成データによるベンチマークでは、対称性を知らされない条件で、収束したら早めに打ち切る設定のとき 53.7%（1 結晶あたり約 53 秒）を解きました。学習に使っていない実測データ 206 件でも 44.7% を解いています。</p>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">53.7%</p>
+          <p class="stat__label">合成データ 1,000 結晶、対称性を知らされない条件・早期打ち切り（1 結晶あたり約 53 秒）</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">44.7%</p>
+          <p class="stat__label">学習に使っていない実測データ 206 件</p>
+        </div>
+      </div>
+
+      <h2>なぜこの研究が重要か</h2>
+      <p>新しい化合物や医薬品、機能材料の多くは、大きな単結晶に育たず、細かな粉末としてしか手に入りません。単結晶があれば X 線で構造を決めるのは比較的容易ですが、粉末では難しくなります。それでも粉末 X 線回折（PXRD, powder X-ray diffraction）の測定自体は手軽なので、そこから構造を決められれば応用範囲は大きく広がります。</p>
+      <p>たとえば医薬品では、同じ分子でも結晶の詰まり方が違う「多形（polymorph）」があり、溶けやすさなどに影響します。著者らは、単結晶が育たない粉末での多形・塩・共結晶のスクリーニングを応用先として挙げています。粉末から構造を決める問題は、著者らによれば結晶学で最も長く残る逆問題の一つです。</p>
+
+      <h2>背景：何が問題だったのか</h2>
+
+      <h3>粉末回折では情報がつぶれる</h3>
+      <p>結晶は 3 次元の情報を持ちますが、粉末回折ではそれが角度を横軸にした 1 次元の波形に押しつぶされます。回折では強度しか測れず「位相」と呼ばれる情報が失われます。さらに、別々の反射が同じ角度付近に重なってしまいます。実測では、背景のノイズ、ピーク幅の広がり、粉末の粒の向きが偏る「選択配向（preferred orientation）」が、あいまいさをさらに増やします。</p>
+
+      <h3>従来の方法とその弱点</h3>
+      <p>古典的な手順は、次のような段階を順番に踏みます。</p>
+      <ol class="timeline">
+        <li class="timeline__step">
+          <p class="timeline__step-title">1. 指数付け（indexing）</p>
+          <p>ピーク位置から単位胞（結晶の繰り返し単位の箱）の寸法を決める</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">2. 空間群（space group）の決定</p>
+          <p>結晶の対称性の種類（全 230 種）を決める</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">3. 実空間探索</p>
+          <p>焼きなまし法（simulated annealing、ランダムな変更を試しながら探索の幅を徐々に絞る方法）などで原子配置を探す</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">4. Rietveld 精密化（Rietveld refinement）</p>
+          <p>計算パターン全体を実測に合わせて細かく調整する</p>
+        </li>
+      </ol>
+      <p>この流れは物理的に分かりやすい一方、ピークが重なって指数付けが不安定になると崩れやすいという弱点があります。分子が柔らかい、単位胞が大きいといった条件でも性能が急に落ちます。量子化学計算で構造を予測する方法（結晶構造予測、CSP）は指数付けを避けられますが、日常的な構造解析に使うにはコストが高すぎると著者らは述べています。</p>
+
+      <h3>既存の深層学習の限界</h3>
+      <p>著者らは、既存の深層学習手法に 2 つの限界があると指摘します。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title"><span class="badge">1</span> 対象が分断されている</p>
+          <p>回折パターンを入力に取るニューラルネットの多くはコンパクトな無機結晶が中心です。多孔性材料（MOF）向けの手法は硬い部品を前提にしています。柔らかい有機分子、無機結晶、周期ネットワークを 1 つで扱える手法はありませんでした。</p>
+        </div>
+        <div class="card">
+          <p class="card__title"><span class="badge badge--accent-2">2</span> 一度出して終わり（open-loop）</p>
+          <p>候補を 1 回生成するだけで、予測が実測と合わなくても対称性の誤りを直しません。</p>
+        </div>
+      </div>
+
+      <h3>活かされていなかった「答え合わせ」の手段</h3>
+      <p>著者らが注目したのは、どんな候補構造でも、物理計算（順方向モデル、forward model）で理論上の回折パターンを高速かつ確実に計算できる点です。計算結果を実測と比べると、ずれ方から原因を推測できます。ピーク位置のずれは単位胞や空間群の誤りを、ピークの相対的な高さのずれは原子の位置や分子の形の誤りを示唆します。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">計算と実測のずれ方</th>
+            <th scope="col">示唆される誤り</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">ピーク位置のずれ</th>
+            <td>単位胞や空間群の誤り</td>
+          </tr>
+          <tr>
+            <th scope="row">ピークの相対的な高さのずれ</th>
+            <td>原子の位置や分子の形の誤り</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>提案手法：何をしたのか</h2>
+      <p>PRISM（Powder-diffraction Resolution via Integrated Symmetry-Manifold flow matching）は、問題を次の 3 つに分けて解きます。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title"><span class="badge">離散的な推論</span></p>
+          <p>対称性について「どんな仮説を立てるか」</p>
+        </div>
+        <div class="card">
+          <p class="card__title"><span class="badge">連続的な構造生成</span></p>
+          <p>その仮説のもとで原子をどう並べるか</p>
+        </div>
+        <div class="card">
+          <p class="card__title"><span class="badge badge--accent-2">閉ループの診断</span></p>
+          <p>結果を回折計算で点検し、仮説を直すか</p>
+        </div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 400" width="620" role="img" aria-label="PRISM の閉ループの模式図。実測の回折パターンと化学情報を入力に、P-PXRD が空間群の候補を順位付けし、G-PXRD が対称性を守りながら原子配置を生成する。生成した候補の回折パターンを計算して実測と比べ、ずれ方から仮説を直して P-PXRD・G-PXRD の段階へ戻る。収束すれば早めに打ち切り、候補の順位と信頼度を出力する。">
+          <defs>
+            <marker id="prism-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L8,3 L0,6 z" fill="var(--color-text-muted)"></path>
+            </marker>
+            <marker id="prism-arrow-accent" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L8,3 L0,6 z" fill="var(--color-accent-2)"></path>
+            </marker>
+          </defs>
+
+          <rect x="110" y="10" width="300" height="44" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="260" y="38" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">実測の回折パターン ＋ 化学情報</text>
+          <path d="M260,54 L260,80" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#prism-arrow)"></path>
+
+          <rect x="110" y="84" width="300" height="56" rx="8" fill="none" stroke="var(--color-accent)" stroke-width="2"></rect>
+          <text x="260" y="108" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--color-accent)">P-PXRD</text>
+          <text x="260" y="128" text-anchor="middle" style="font-size:13px;fill:var(--color-text)">空間群の候補を順位付け</text>
+          <path d="M260,140 L260,166" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#prism-arrow)"></path>
+
+          <rect x="110" y="170" width="300" height="56" rx="8" fill="none" stroke="var(--color-accent)" stroke-width="2"></rect>
+          <text x="260" y="194" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--color-accent)">G-PXRD</text>
+          <text x="260" y="214" text-anchor="middle" style="font-size:13px;fill:var(--color-text)">対称性を守りながら原子配置を生成</text>
+          <path d="M260,226 L260,252" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#prism-arrow)"></path>
+
+          <rect x="110" y="256" width="300" height="56" rx="8" fill="none" stroke="var(--color-accent-2)" stroke-width="2"></rect>
+          <text x="260" y="280" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--color-accent-2)">答え合わせ</text>
+          <text x="260" y="300" text-anchor="middle" style="font-size:13px;fill:var(--color-text)">計算した回折パターンを実測と比較</text>
+
+          <path d="M410,284 L480,284 L480,112 L416,112" fill="none" stroke="var(--color-accent-2)" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#prism-arrow-accent)"></path>
+          <text x="490" y="190" text-anchor="middle" transform="rotate(90 490 190)" style="font-size:13px;fill:var(--color-accent-2)">ずれ方から仮説を直す</text>
+
+          <path d="M260,312 L260,338" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#prism-arrow)"></path>
+          <rect x="110" y="342" width="300" height="48" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="260" y="362" text-anchor="middle" style="font-size:13px;font-weight:700;fill:var(--color-heading)">収束したら早めに打ち切り</text>
+          <text x="260" y="380" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">候補の順位 ＋ 信頼度を出力</text>
+        </svg>
+        <figcaption class="diagram__caption">PRISM の全体像（模式図）。対称性の予測（P-PXRD）と構造生成（G-PXRD）を、回折計算による答え合わせで点検し、仮説を直すループで束ねる。</figcaption>
+      </figure>
+
+      <h3>共通の表現：対称性を守る座標空間</h3>
+      <p>結晶の種類によって入力は異なります。分子結晶では分子の結合図（分子グラフ）、無機結晶では組成比を使います。ポリマーやフレームワークでは、原子のつながり方を単位胞内のグラフで表した周期的なトポロジー（reticular periodic quotient topology）を使います。</p>
+      <p>これらをすべて「対称性多様体（symmetry manifold）」という共通の座標空間で表します。これは、仮定した空間群の対称性を満たす構造だけからなる座標空間です。対称操作で単位胞全体を生み出せる最小部分（非対称単位）だけを動かし、対称性で固定される座標は動かさないようにします。生成中もこの空間の上に留まるので、空間群の対称性が毎ステップ厳密に守られます。</p>
+
+      <h3>学習データ</h3>
+      <p>17 の実験・計算データベース（CSD、COD など）から集めた構造を、重複を除いて 1,151,473 件の学習データにしました。金属錯体が 43.1%、単成分の有機分子が 26.0% などを占めます。特定の結晶系や空間群に偏らないよう、6 つの観点でバランスを取って抽出しています。学習時には、ノイズやアーチファクトを加えた回折パターンも生成して頑健性を高めています。</p>
+
+      <h3>モジュール 1：対称性を予測する P-PXRD</h3>
+      <p>P-PXRD（約 5,754 万パラメータ）は、分子グラフと回折パターンの両方を読み、空間群の候補を順位付けします。Transformer という注意機構ベースのネットワークで 2 種類の入力を融合します。出力層は、結晶学者の絞り込み手順をまねています。対称性を大まかな分類（晶系 7 種）から、より細かい分類（Laue 類 11 種、Bravais 格子 14 種）へと段階的に絞り込み、最終的に 230 種の空間群を順位付けします。さらに、単位胞あたりの分子数 Z と、原子が座る特殊な位置の組（Wyckoff 位置）の割り当ても見積もります。</p>
+
+      <h3>モジュール 2：回折を見ながら構造を生成する G-PXRD</h3>
+      <p>G-PXRD（約 4 億 3,350 万パラメータ）は、仮説（空間群・Z・Wyckoff 割り当て）を条件に、原子配置と単位胞を生成します。生成には flow matching を使います。これは、ランダムな初期状態から目的の構造へ向かう「速度」を学習し、それを少しずつ積分して構造を作る生成モデルで、拡散モデルの仲間です。</p>
+      <p>特徴は、回折パターンを最初に 1 回読むだけでなく、20 ステップの生成の毎ステップで候補の回折パターンを GPU で計算し、実測に近づくように誘導する点です。著者らはこれを「リアルタイムの順方向回折フィードバック」と呼んでいます。</p>
+
+      <h3>閉ループのエージェント</h3>
+      <p>この 2 つのモジュールを、仮説・候補・診断結果・残りの計算予算を管理する制御役が束ねます。候補の評価には、回折計算と、結合の長さや原子の衝突といった幾何のチェックだけを使います。原子間ポテンシャル（エネルギー計算）は使いません。回折のずれ方から「対称性が矛盾している」「格子は合うが分子の形が合わない」「収束した」などの状態を判定し、次の手を決めます。手順は段階（Stage）に分かれています。</p>
+      <ol class="timeline">
+        <li class="timeline__step">
+          <p class="timeline__step-title">Stage 0</p>
+          <p>上位の仮説で広く候補を生成する</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">Stage 1</p>
+          <p>ピーク位置のずれから、Pawley フィッティング（構造モデルなしで単位胞とピーク形状を当てはめる手法）で単位胞を固定する</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">Stage 2</p>
+          <p>ピーク位置は合うが高さが合わないとき、分子のねじれ角などを再探索する</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">Stage 3</p>
+          <p>説明できない低角のピークが残るとき、空間群を近縁のもの（対称性を減らした部分群や、増やした超群など）に変えてみる</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">Stage 4</p>
+          <p>Rietveld 精密化で仕上げる（ノイズの多いデータでは過剰な当てはめを避けて座標更新を省く）</p>
+        </li>
+      </ol>
+      <p>収束すれば早めに打ち切ります。出力には候補の順位と、「cross-space-group margin confidence」という信頼度が付きます。これは、最良の構造が他の空間群の候補をどれだけはっきり上回っているかを表す指標です。</p>
+      <p>対称性の推論と原子の生成を分けているため、電子回折や固体 NMR など別の実験で得た対称性情報を、再学習なしで後から与えられます。専門家が外部で求めた単位胞を固定したり、鏡像体の一方だけからなる化合物向けにキラルな空間群（反転や鏡映の操作を含まない空間群）に限定したりもできます。</p>
+
+      <h3>既存手法との比較</h3>
+      <p>著者らは機能比較表で、「柔らかい分子を扱える」「230 空間群すべてに対応」「空間群が未知でも解ける」「物理に基づく閉ループ」の 4 つをすべて満たすのは PRISM だけだと整理しています。</p>
+
+      <h2>結果：何が分かったのか</h2>
+      <p>成功の判定は、最上位の候補が正解構造と一致することです（Top-1）。一致の基準は、重原子（水素以外の原子）の位置を正解と重ね合わせたときの平均的なずれ（packing RMSD）が 2 Å（0.2 nm）未満であることです。候補群のどこかに正解があれば「pool oracle」と呼びます。</p>
+
+      <h3>部品ごとの性能</h3>
+      <ul>
+        <li><strong>P-PXRD</strong>: テストデータ 11,574 件で、空間群の Top-1 正解率は回折なしの 42.4% から 64.4% に上がりました。Top-5 では 93.6% です。</li>
+        <li><strong>G-PXRD</strong>: 正しい対称性を与えた条件の 1,000 結晶で、Top-1 は 69.3%、pool oracle は 91.5% でした。回折を使わない版は Top-1 が 36.0% です。特に有機分子の結晶では 10.1% から 57.7% に上がりました。</li>
+      </ul>
+
+      <h3>全体の性能（1,000 結晶、合成パターン）</h3>
+      <p>空間群を知らされない（blind）条件で、Top-1 は 52.8%、pool oracle は 76.1% でした。冒頭で挙げた 53.7% は、後述の早期打ち切りを使った場合の値です。与える情報を増やすほど成績は上がります。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">条件</th>
+            <th scope="col">Top-1</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">化学情報のみ（回折なし）</th>
+            <td>22.4%</td>
+          </tr>
+          <tr>
+            <th scope="row">PRISM（空間群未知）</th>
+            <td>52.8%</td>
+          </tr>
+          <tr>
+            <th scope="row">空間群を与える</th>
+            <td>56.6%</td>
+          </tr>
+          <tr>
+            <th scope="row">格子も与える</th>
+            <td>66.5%</td>
+          </tr>
+          <tr>
+            <th scope="row">完全な対称性を与える</th>
+            <td>69.3%</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>一方で、原子数が多い（256 超で 18.6%）、回転できる結合が多い（12 超で 24.7%）といった複雑な結晶では成績が落ちます。結晶の種類別では、無機 83.3%、1D ポリマー 61.7%、2D/3D フレームワーク 60.7%、有機分子 30.4% でした。</p>
+
+      <h3>本当に回折を見ているのか</h3>
+      <p>回折パターンを空白にすると、成績は回折なしのモデルと同程度に戻りました。無関係な別のパターンを与えると 11.6% まで下がり、回折なしの下限を大きく下回りました。著者らは、探索が実験データに従って動いている証拠だと解釈しています。</p>
+      <p>同じ化学組成で結晶構造が異なる多形の組で、A の分子に B の回折パターンを与える実験も行いました。PRISM は 34.4% の割合で B の構造を再構成し、回折なしの 12.5% のほぼ 3 倍でした。</p>
+
+      <h3>閉ループの効果</h3>
+      <p>同じモデル・同じ予算で、1 回生成して終わる方式（One-shot）は 49.9% でした。閉ループの PRISM は 52.8% で、差は +2.9 ポイント（統計的に有意、p = 0.013）です。早期打ち切りを使うと、1 結晶あたり 53 秒で 53.7% を解きました。全段階を固定で回す方式（53.5%、223 秒）より 4.2 倍速い結果です。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">方式（合成 1,000 結晶、空間群未知）</th>
+            <th scope="col">Top-1</th>
+            <th scope="col">1 結晶あたりの時間</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">One-shot（1 回生成して終わる）</th>
+            <td>49.9%</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <th scope="row">閉ループの PRISM</th>
+            <td>52.8%（One-shot との差 +2.9 ポイント、p = 0.013）</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <th scope="row">全段階を固定で回す方式</th>
+            <td>53.5%</td>
+            <td>223 秒</td>
+          </tr>
+          <tr>
+            <th scope="row">早期打ち切り</th>
+            <td>53.7%</td>
+            <td>53 秒（4.2 倍速い）</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>学習に使っていない実測データ</h3>
+      <p>COD データベースの実測パターン 206 件（放射光 87、実験室装置 119）で、背景ノイズなどを残したまま評価しました。1 件あたりの計算時間は最大 1,800 秒です。</p>
+      <ul>
+        <li>PRISM（空間群未知）: 30 秒で 36.4%、最高 44.7%（92/206）、pool oracle 69.4%</li>
+        <li>古典的手法 GALLOP-Pawley: 最高 13.1%（1,800 秒時点で 11.7%）</li>
+        <li>古典的手法 FOX-PT: 1,800 秒で 6.3%</li>
+      </ul>
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">44.7%</p>
+          <p class="stat__label">PRISM（空間群未知）の最高 Top-1（92/206）</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">13.1%</p>
+          <p class="stat__label">古典的手法 GALLOP-Pawley の最高</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">6.3%</p>
+          <p class="stat__label">古典的手法 FOX-PT（1,800 秒）</p>
+        </div>
+      </div>
+      <p>1,800 秒時点で、PRISM は GALLOP-Pawley の 3.8 倍、FOX-PT の 7.1 倍でした。なお、比較した古典的手法には、事前に指数付けした格子・空間群の仮説を最大 8 個与えています。</p>
+      <p>閉ループの効果も確かめています。空間群未知の PRISM（44.7%）と One-shot 方式（39.8%）の差は +4.9 ポイントでした。ただし p = 0.076 で、一般的な有意水準 0.05 には届いていません。</p>
+      <p>PRISM に空間群を与えた条件では、最高 50.5% に達しました。</p>
+      <p>結晶の種類別では、無機結晶で 89.3%、2D/3D フレームワークで 81.6% と高い成績でした。対照的に、有機分子の粉末（120 件）は Top-1 が 18.3% にとどまります。ただし候補群の中に正解がある割合は 52.5% でした。つまり「正解は作れているのに、1 位に選べていない」ケースが多いことになります。</p>
+      <div class="callout callout--note">
+        <span class="callout__icon" aria-hidden="true">!</span>
+        <div class="callout__body">
+          <p><span class="badge badge--accent-2">有機分子の粉末（120 件）</span> Top-1 は 18.3% ですが、候補群の中に正解がある割合は 52.5% です。正解は作れているのに、1 位に選べていないケースが多いことを示します。</p>
+        </div>
+      </div>
+      <p>この傾向は、有機分子に限らず実測データ全体でも見られます。実測 206 件全体の失敗 114 件を原因別に分けると、最も多かったのは、候補群に正解がありながら 1 位に選べなかった「順位付けの失敗」で、51 件（失敗全体の 44.7%）でした。</p>
+
+      <h3>自信のある答えを見分けられるか</h3>
+      <p>margin confidence の高い順に上位 10% だけを採用すると、21 件すべてが正解（100.0%）でした。上位 50% でも 74.8% です。一致度の指標 Rwp で選ぶ場合（それぞれ 76.2%、53.4%）より良い結果でした。著者らは、正解を知らなくても信頼できる解を選び出せると主張しています。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">選び方</th>
+            <th scope="col">上位 10% の正解率</th>
+            <th scope="col">上位 50% の正解率</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">margin confidence の高い順</th>
+            <td>100.0%（21 件すべて）</td>
+            <td>74.8%</td>
+          </tr>
+          <tr>
+            <th scope="row">一致度の指標 Rwp</th>
+            <td>76.2%</td>
+            <td>53.4%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>意義と限界</h2>
+      <p>この研究の意義は、回折の物理計算を「生成の途中」と「外側の点検役」の両方に組み込み、AI の判断を物理的に説明できる形にした点にあります。著者らは、化学的な汎用性と物理的な透明性を両立できると示したと述べています。また中心的な知見として、「正解を生成する力」と「正解を 1 位に選ぶ力」がはっきり分かれていることを挙げています。1 次元の粉末データでは、異なる候補がほぼ同じパターンを与えることがあり、Rwp だけでは区別が難しいためです。</p>
+      <p>著者らは今後の方向として、エネルギー計算や固体 NMR など別の判定手段を後段に組み合わせることを提案しています。そうすれば、候補群にある正解を 1 位に引き上げられる見込みだと述べています。ただし、これは提案であり、論文内では実施していません。</p>
+      <p>論文が認めている主な限界は次のとおりです。</p>
+      <div class="callout callout--note">
+        <span class="callout__icon" aria-hidden="true">!</span>
+        <div class="callout__body">
+          <ul>
+            <li>ポリマーやフレームワークの高い精度は、原子のつながり方（トポロジー）を入力で与えることに依存しています。これを除くと周期構造 500 結晶での成績は 73.8% から 9.6% に落ちます。組成と回折だけから未知のネットワークを見つけるのは未解決です。</li>
+            <li>早い段階で仮説を積極的に捨てるため、最終的に勝つはずの候補を落とすことがあります。</li>
+            <li>原子数が 256 を超える単位胞や、回転できる結合が 12 を超える分子では精度が落ちます。</li>
+            <li>2 Å という成功基準は「精密化に進める初期構造として使えるか」を測るもので、精密化後の原子レベルの精度を示すものではありません。</li>
+            <li>複数の結晶相が混ざった試料、原子の部分占有、水素の位置の明示などには対応していません。</li>
+          </ul>
+        </div>
+      </div>
+      <p>なお、コードと学習済みモデルは公開時に GitHub で公開予定と記載されています。</p>
+
+      <h2>まとめ</h2>
+      <p>PRISM は、対称性の予測、対称性を守った構造生成、回折計算による答え合わせを組み合わせ、粉末回折から幅広い種類の結晶構造を決める枠組みです。実測データでは古典的手法を大きく上回りました。一方で、有機分子の粉末では「正解を作れても 1 位に選べない」という課題が残っています。</p>
+
+    </div>
+
+    <section class="glossary">
+      <h2 class="glossary__title">用語集</h2>
+      <dl>
+        <dt>粉末 X 線回折（PXRD, powder X-ray diffraction）</dt>
+        <dd>粉末状の結晶に X 線を当て、回折の強さを角度ごとの 1 次元の波形として得る測定。</dd>
+
+        <dt>単位胞（unit cell）</dt>
+        <dd>結晶の中で繰り返される最小の箱。結晶はこの箱を並べたものとみなせる。</dd>
+
+        <dt>空間群（space group）</dt>
+        <dd>結晶の対称性の分類。全部で 230 種ある。</dd>
+
+        <dt>指数付け（indexing）</dt>
+        <dd>回折ピークの位置から単位胞の寸法を決める作業。</dd>
+
+        <dt>Rietveld 精密化（Rietveld refinement）</dt>
+        <dd>構造から計算した回折パターン全体を実測に合わせ、原子位置などを細かく調整する標準的な手法。</dd>
+
+        <dt>flow matching</dt>
+        <dd>ランダムな状態から目的のデータへ向かう速度を学習し、積分して試料を生成する生成モデル。拡散モデルの仲間。</dd>
+
+        <dt>選択配向（preferred orientation）</dt>
+        <dd>粉末中の結晶粒の向きが偏り、ピークの相対的な高さがゆがむ現象。</dd>
+
+        <dt>packing RMSD</dt>
+        <dd>候補構造と正解構造の重原子の位置を重ね合わせたときの平均的なずれ。本論文では 2 Å 未満を「解けた」とみなす。</dd>
+
+        <dt>Top-1 / pool oracle</dt>
+        <dd>最上位の候補が正解か／候補群のどこかに正解があるか。両者の差は順位付けの失敗を表す。</dd>
+
+        <dt>Rwp</dt>
+        <dd>計算パターンと実測パターンの一致度を表す重み付き残差。小さいほどよく一致している。</dd>
+      </dl>
+    </section>
+
+    <section class="paper-link">
+      <p class="paper-link__label">原論文</p>
+      <p class="paper-link__title">Universal crystal structure determination from powder diffraction via deep learning and a closed-loop agentic framework</p>
+      <p><a href="https://arxiv.org/abs/2612.11138" target="_blank" rel="noopener noreferrer">arXiv:2612.11138 を読む（arxiv.org）</a></p>
+    </section>
+
+    <nav class="article__nav">
+      <a href="../index.html">← 記事一覧へ戻る</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p>paper-lens — arXiv 論文の日本語解説</p>
+    </div>
+  </footer>
+</body>
+</html>
