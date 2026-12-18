@@ -49,6 +49,21 @@
       </li>
       <li class="article-card">
         <figure class="article-card__thumb">
+          <a href="articles/2026-12-02-2612.03343-hydraflow-guidance-5utr-design.html">
+            <img src="assets/2026-12-02-2612.03343-hydraflow-guidance-5utr-design-cover.png"
+                 alt="「『目標を満たした割合』だけでは測れない — 5′UTR 生成の誘導手法 6 種を同じ土台で比べた『HydraFlow』」を 4 つの区画で示すインフォグラフィック。1「課題」は、目標を達成した割合だけで判断すると副次的な性質の歪みを見落とすことを示す。2「手法」は、共通の生成基盤 HydraFlow の上で誘導手法 6 種を同じ条件で比較し、classifier-free 系（Logit-CFG／PFG／D-CFG）と predictor-guided 系（PG-rate／DGM-rate／DGM-post）に分かれることを示す。3「結果（MPRA 実験・γ=1）」は、共同ヒット率が PG-rate／DGM-rate 30.2%、DGM-post 27.7%、classifier-free 系 25.2〜25.5%、平均 NW1（MRL・MFE・GC）が 27%、30%、43% であることを棒で比べ、ヒット率の差は数ポイントだが分布の忠実性には大きな差があること、GC 含量の NW1 は classifier-free 系 23〜24% に対し predictor-guided 系 4〜6% であること、ただし MFE の NW1 は classifier-free 系（37%）のほうが小さいことを注記する。4 は「ヒット率だけでは分布の忠実性を捉えられない」と結び、DGM-post が忠実性と計算効率のバランスが良いことを示す。">
+          </a>
+        </figure>
+        <div class="article-card__body">
+          <p class="article-card__date">2026-12-02</p>
+          <h2 class="article-card__title">
+            <a href="articles/2026-12-02-2612.03343-hydraflow-guidance-5utr-design.html">「目標を満たした割合」だけでは測れない、mRNA 設計 AI の実力 — 5′UTR 生成の誘導手法 6 種を同じ土台で比べた「HydraFlow」</a>
+          </h2>
+          <p class="article-card__summary">mRNA の翻訳量を左右する領域「5′UTR」の配列を AI で設計する際に、生成を目標へ寄せる「誘導（guidance）」の方式が 6 種類提案されています。本論文はそれらを、共通の生成モデル基盤「HydraFlow」の上に載せて同じ条件で比較しました。その結果、目標を満たした配列の割合（ヒット率）が近くても、生成した配列が「目標を満たす実際の配列」らしいかどうか（分布の忠実性）には大きな差がありました。外部の予測器を使う predictor-guided 系のほうが、実配列の分布に近い配列を生成したと報告しています。</p>
+        </div>
+      </li>
+      <li class="article-card">
+        <figure class="article-card__thumb">
           <a href="articles/2026-11-27-2611.38367-mrna-precipitation-population-balance-models.html">
             <img src="assets/2026-11-27-2611.38367-mrna-precipitation-population-balance-models-cover.png"
                  alt="「沈殿物の大きさは『合体と破砕の釣り合い』で決まる」を 3 つの区画で示すインフォグラフィック。1「2 つの仮説を比較」は、核生成＋成長（凝集・破砕なし）の成長モデル群と、一次核生成＋凝集＋破砕（成長なし）の凝集–破砕モデル群を並べ、大きい粒ほど衝突しやすく大きい粒ほど速く壊れる釣り合いで安定した大きさになることを示す。2「バッチ実験で選別」は、AIC（小さいほど良い）で両方の mRNA ともせん断凝集＋サイズ依存破砕の Θ(S,α)4 が最良であること、学習していない条件（COVID 0.36 g/L）の予測誤差が Θ(S,α)4 36.1、ブラウン凝集 116.8、成長 Θ6 380.0 であることを示す。3「連続装置の出口を予測」は、FLuc のバッチで校正したモデルを管型沈殿器（5 m・滞留時間 約 48 分）へ適用し、出口濃度 0.012 g/L（実測 0.01、95% バンド 0.008〜0.016 が実測値を含む）、出口の平均弦長 22.14 µm（実測 27.40、誤差 19%）、成長モデルの出口濃度は実測の 2.5〜4 倍であることを示す。">

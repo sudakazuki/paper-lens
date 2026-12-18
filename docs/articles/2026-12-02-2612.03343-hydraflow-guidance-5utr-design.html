@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>「目標を満たした割合」だけでは測れない、mRNA 設計 AI の実力 — 5′UTR 生成の誘導手法 6 種を同じ土台で比べた「HydraFlow」 — paper-lens</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <p class="site-header__title"><a href="../index.html">paper-lens</a></p>
+    </div>
+  </header>
+
+  <main class="article">
+    <figure class="article__cover">
+      <img src="../assets/2026-12-02-2612.03343-hydraflow-guidance-5utr-design-cover.png"
+           alt="「『目標を満たした割合』だけでは測れない — 5′UTR 生成の誘導手法 6 種を同じ土台で比べた『HydraFlow』」を 4 つの区画で示すインフォグラフィック。1「課題」は、目標を達成した割合だけで判断すると副次的な性質の歪みを見落とすことを示す。2「手法」は、共通の生成基盤 HydraFlow の上で誘導手法 6 種を同じ条件で比較し、classifier-free 系（Logit-CFG／PFG／D-CFG）と predictor-guided 系（PG-rate／DGM-rate／DGM-post）に分かれることを示す。3「結果（MPRA 実験・γ=1）」は、共同ヒット率が PG-rate／DGM-rate 30.2%、DGM-post 27.7%、classifier-free 系 25.2〜25.5%、平均 NW1（MRL・MFE・GC）が 27%、30%、43% であることを棒で比べ、ヒット率の差は数ポイントだが分布の忠実性には大きな差があること、GC 含量の NW1 は classifier-free 系 23〜24% に対し predictor-guided 系 4〜6% であること、ただし MFE の NW1 は classifier-free 系（37%）のほうが小さいことを注記する。4 は「ヒット率だけでは分布の忠実性を捉えられない」と結び、DGM-post が忠実性と計算効率のバランスが良いことを示す。">
+    </figure>
+
+    <h1 class="article__title">「目標を満たした割合」だけでは測れない、mRNA 設計 AI の実力 — 5′UTR 生成の誘導手法 6 種を同じ土台で比べた「HydraFlow」</h1>
+    <div class="article__meta">
+      <span>公開日：2026-12-02</span>
+      <span>arXiv：2612.03343</span>
+      <span>カテゴリ：q-bio.QM, cs.AI, cs.LG</span>
+      <span>著者：Jae-Won Lee, Sang-Heon Lee, Seungjin Choi, Hyunjin Shin</span>
+    </div>
+
+    <div class="article__body">
+
+      <h2>この論文のひとことまとめ</h2>
+      <p>mRNA の翻訳量を左右する領域「5′UTR」の配列を AI で設計する際に、生成を目標へ寄せる「誘導（guidance）」の方式が 6 種類提案されています。本論文はそれらを、共通の生成モデル基盤「HydraFlow」の上に載せて同じ条件で比較しました。その結果、目標を満たした配列の割合（ヒット率）が近くても、生成した配列が「目標を満たす実際の配列」らしいかどうか（分布の忠実性）には大きな差がありました。外部の予測器を使う predictor-guided 系のほうが、実配列の分布に近い配列を生成したと報告しています。</p>
+
+      <h2>なぜこの研究が重要か</h2>
+      <p>mRNA 医薬やワクチンでは、mRNA の先頭側にある 5′UTR の配列によって、どれだけタンパク質が作られるか（翻訳量）が変わります。このため、狙った性質を持つ 5′UTR を AI で設計する研究が進んでいます。</p>
+      <p>ただし、設計手法の良し悪しを「目標を達成した割合」だけで判断すると、見落としが生じます。たとえば予測上の翻訳量は上がっても、GC 含量（配列中の G と C の割合）や RNA の折りたたみやすさといった副次的な性質が、実在する「良い配列」の範囲から外れてしまうことがあり得ます。本論文は、こうした「目標は達成したが不自然な配列」を測る評価軸を設け、誘導方式ごとの違いを明らかにしようとしています。</p>
+
+      <h2>背景：何が問題だったのか</h2>
+      <p>5′UTR の翻訳量は、MPRA（massively parallel reporter assay、多数の配列を並列に測る実験）によって、平均リボソーム負荷（MRL: mean ribosome load）という指標で大規模に測られています。MRL は、1 本の mRNA に結合しているリボソーム（タンパク質合成装置）の平均数で、翻訳量の目安になります。</p>
+      <p>それでも、配列の可能性は膨大です。長さ 50 塩基（nt）の 5′UTR だけでも 4<sup>50</sup> 通りの配列がありますが、最大級の実験ライブラリでも測れるのは 10<sup>5</sup> オーダーの配列にとどまります。そこで、測定データから学んだ生成モデルで候補配列を作るアプローチが注目されています。</p>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">4<sup>50</sup> 通り</p>
+          <p class="stat__label">長さ 50 nt の 5′UTR がとりうる配列の数</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">10<sup>5</sup> オーダー</p>
+          <p class="stat__label">最大級の実験ライブラリで測れる配列の数</p>
+        </div>
+      </div>
+
+      <p>生成モデルを目標へ向かわせる「誘導」にはいくつもの方式があります。しかし既存研究では、誘導の方式だけでなく、土台となるモデル本体（バックボーン）も研究ごとに異なっていました。そのため「誘導をどこにかけるか（介入点）」の違いがどれだけ効くのかを切り分けにくい状況でした。また、評価も目標値の平均やヒット率が中心で、目標以外の性質の行き過ぎや歪みについての情報が少なかったと著者らは指摘しています。</p>
+
+      <h2>提案手法：何をしたのか</h2>
+
+      <h3>共通の土台「HydraFlow」</h3>
+      <p>著者らは、すべての誘導手法を同じ土台の上で比べるため、HydraFlow という生成基盤を用意しました。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title"><span class="badge">生成の仕組み</span></p>
+          <p>離散フローマッチング（discrete flow matching）という方式を使います。最初はすべての位置が「マスク（伏せ字）」の状態から始め、少しずつ A・C・G・U の塩基に置き換えて配列を完成させます。この置き換えの速さは CTMC（continuous-time Markov chain、連続時間マルコフ連鎖）の「レート」として表され、Euler 法という数値計算で一定ステップ数に区切って進めます。</p>
+        </div>
+        <div class="card">
+          <p class="card__title"><span class="badge badge--accent-2">中核のネットワーク</span></p>
+          <p>事前学習済みの RNA 言語モデル HydraRNA のエンコーダを使います。HydraRNA は、状態空間モデル Hydra と attention を組み合わせたハイブリッド型のモデルです。そこへ、目標条件を取り込むための層（DiT 型の adaptive layer normalization）を追加しています。条件を取り込む部分はゼロから始まるよう初期化されており、学習開始時点では元の事前学習モデルと同じ振る舞いになります。</p>
+        </div>
+      </div>
+
+      <h3>比べた 6 種類の誘導手法</h3>
+      <p>誘導の強さは γ（ガンマ）というつまみで表します。γ=0 なら条件なしの生成、γ=1 なら条件付き生成になり、γ&gt;1 は条件の効き目をさらに強める「外挿」です。6 種類は大きく 2 系統に分かれます。どこに誘導をかけるかが分かるよう、著者らが名前に Logit-／-rate／-post といった印を付けています。</p>
+
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title"><span class="badge">classifier-free 系</span></p>
+          <p>1 つのモデルで「条件あり」と「条件なし」の出力を混ぜる方式。追加のネットワークは不要で、1 ステップあたり 2 回の計算で済みます。</p>
+          <ul>
+            <li>Logit-CFG: 各位置の塩基の確率分布（logits）の段階で混ぜる</li>
+            <li>PFG（predictor-free guidance）: CTMC のレートの段階で混ぜる</li>
+            <li>D-CFG: 1 ステップ分の遷移の段階で混ぜる</li>
+          </ul>
+        </div>
+        <div class="card">
+          <p class="card__title"><span class="badge badge--accent-2">predictor-guided 系</span></p>
+          <p>別に用意した予測器で、条件なしの生成を「目標らしさ」に応じて重み付けし直す方式。</p>
+          <ul>
+            <li>PG-rate: 途中状態の配列から目標達成確率を予測する予測器を使い、レートを補正する</li>
+            <li>DGM-rate: DGM（discrete guidance matching）で学んだ「目標分布と元の分布の比（密度比）」でレートを補正する</li>
+            <li>DGM-post: DGM の補正を、最終的な配列の予測分布の段階にかける</li>
+          </ul>
+        </div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 480" width="640" role="img" aria-label="HydraFlow の生成の流れと、6 種類の誘導手法が介入する段階の模式図。全マスクの配列から始め、HydraRNA エンコーダに adaptive layer normalization で目標条件を取り込み、各位置の塩基の確率分布を出す。その段階に Logit-CFG（logits）と DGM-post（最終的な配列の予測分布）が介入する。次に CTMC のレートの段階に PFG・PG-rate・DGM-rate が介入し、1 ステップ分の遷移の段階に D-CFG が介入する。Euler 法で一定ステップ数くり返し、A・C・G・U からなる配列を完成させる。classifier-free 系は青、predictor-guided 系は緑で示す。">
+          <defs>
+            <marker id="hf-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L8,3 L0,6 z" fill="var(--color-text-muted)"></path>
+            </marker>
+          </defs>
+
+          <!-- 開始 -->
+          <rect x="70" y="10" width="290" height="40" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="215" y="35" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">全マスクの配列（伏せ字）</text>
+          <path d="M215,50 L215,72" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#hf-arrow)"></path>
+
+          <!-- エンコーダ -->
+          <rect x="70" y="76" width="290" height="56" rx="8" fill="none" stroke="var(--color-heading)" stroke-width="1.5"></rect>
+          <text x="215" y="100" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">HydraRNA エンコーダ ＋ adaLN</text>
+          <text x="215" y="120" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">目標条件を取り込む</text>
+          <path d="M215,132 L215,154" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#hf-arrow)"></path>
+
+          <!-- 確率分布 -->
+          <rect x="70" y="158" width="290" height="56" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="215" y="182" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">各位置の塩基の確率分布</text>
+          <text x="215" y="202" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">（logits ／ 最終的な配列の予測分布）</text>
+          <path d="M360,186 L400,186" fill="none" stroke="var(--color-text-muted)" stroke-width="1" stroke-dasharray="4 3"></path>
+          <text x="408" y="180" style="font-size:13px;font-weight:700;fill:var(--color-accent)">Logit-CFG</text>
+          <text x="408" y="200" style="font-size:13px;font-weight:700;fill:var(--color-accent-2)">DGM-post</text>
+          <path d="M215,214 L215,236" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#hf-arrow)"></path>
+
+          <!-- レート -->
+          <rect x="70" y="240" width="290" height="56" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="215" y="264" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">CTMC のレート</text>
+          <text x="215" y="284" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">塩基に置き換える速さ</text>
+          <path d="M360,268 L400,268" fill="none" stroke="var(--color-text-muted)" stroke-width="1" stroke-dasharray="4 3"></path>
+          <text x="408" y="254" style="font-size:13px;font-weight:700;fill:var(--color-accent)">PFG</text>
+          <text x="408" y="273" style="font-size:13px;font-weight:700;fill:var(--color-accent-2)">PG-rate</text>
+          <text x="408" y="292" style="font-size:13px;font-weight:700;fill:var(--color-accent-2)">DGM-rate</text>
+          <path d="M215,296 L215,318" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#hf-arrow)"></path>
+
+          <!-- 遷移 -->
+          <rect x="70" y="322" width="290" height="56" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="215" y="346" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">1 ステップ分の遷移</text>
+          <text x="215" y="366" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">Euler 法で進める</text>
+          <path d="M360,350 L400,350" fill="none" stroke="var(--color-text-muted)" stroke-width="1" stroke-dasharray="4 3"></path>
+          <text x="408" y="355" style="font-size:13px;font-weight:700;fill:var(--color-accent)">D-CFG</text>
+
+          <!-- くり返し -->
+          <path d="M70,350 L36,350 L36,104 L64,104" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#hf-arrow)"></path>
+          <text x="24" y="227" text-anchor="middle" transform="rotate(-90 24 227)" style="font-size:12px;fill:var(--color-text-muted)">一定ステップ数くり返す</text>
+
+          <path d="M215,378 L215,400" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5" marker-end="url(#hf-arrow)"></path>
+          <rect x="70" y="404" width="290" height="40" rx="8" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+          <text x="215" y="429" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">完成した配列（A・C・G・U）</text>
+
+          <!-- 凡例 -->
+          <rect x="408" y="410" width="12" height="12" rx="2" fill="var(--color-accent)"></rect>
+          <text x="426" y="421" style="font-size:12px;fill:var(--color-text)">classifier-free 系</text>
+          <rect x="408" y="432" width="12" height="12" rx="2" fill="var(--color-accent-2)"></rect>
+          <text x="426" y="443" style="font-size:12px;fill:var(--color-text)">predictor-guided 系</text>
+        </svg>
+        <figcaption class="diagram__caption">HydraFlow の生成の流れと、各誘導手法が介入する段階（模式図）。全マスクから少しずつ塩基を確定させる各ステップのどこで誘導をかけるかが、手法ごとに異なる。</figcaption>
+      </figure>
+
+      <p>PG-rate と DGM-rate は 1 ステップあたり配列長＋1 回（50 nt の実験では 51 回）の計算が必要ですが、DGM-post は 2 回で済みます。なお、理想的な予測器のもとでは γ=1 で DGM-rate と PG-rate は一致するため、本文では両者を一行にまとめて報告しています。</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">手法</th>
+            <th scope="col">系統</th>
+            <th scope="col">誘導をかける段階</th>
+            <th scope="col">1 ステップあたりの計算回数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Logit-CFG</th>
+            <td>classifier-free</td>
+            <td>塩基の確率分布（logits）</td>
+            <td>2 回</td>
+          </tr>
+          <tr>
+            <th scope="row">PFG</th>
+            <td>classifier-free</td>
+            <td>CTMC のレート</td>
+            <td>2 回</td>
+          </tr>
+          <tr>
+            <th scope="row">D-CFG</th>
+            <td>classifier-free</td>
+            <td>1 ステップ分の遷移</td>
+            <td>2 回</td>
+          </tr>
+          <tr>
+            <th scope="row">PG-rate</th>
+            <td>predictor-guided</td>
+            <td>CTMC のレート</td>
+            <td>配列長＋1 回（51 回）</td>
+          </tr>
+          <tr>
+            <th scope="row">DGM-rate</th>
+            <td>predictor-guided</td>
+            <td>CTMC のレート</td>
+            <td>配列長＋1 回（51 回）</td>
+          </tr>
+          <tr>
+            <th scope="row">DGM-post</th>
+            <td>predictor-guided</td>
+            <td>最終的な配列の予測分布</td>
+            <td>2 回</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>新しい評価軸「正規化 Wasserstein-1 距離」</h3>
+      <p>分布の忠実性を測るため、正規化 Wasserstein-1 距離（NW1）を使います。生成した配列の性質の分布が、「目標を満たす実配列（目標部分集合）」の分布からどれだけ離れているかを、全ライブラリと目標部分集合の離れ具合を基準に百分率で表したものです。0% なら目標部分集合と一致、100% なら目標を考えずに全ライブラリから取ってきたのと同程度、という意味になります。</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 130" width="640" role="img" aria-label="正規化 Wasserstein-1 距離（NW1）の目盛りの模式図。左端の 0% は目標を満たす実配列（目標部分集合）の分布と一致、右端の 100% は目標を考えずに全ライブラリから取ってきたのと同程度を表し、小さいほど目標部分集合に近い。">
+          <defs>
+            <linearGradient id="hf-nw1" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stop-color="var(--color-accent-2)"></stop>
+              <stop offset="1" stop-color="var(--color-border)"></stop>
+            </linearGradient>
+          </defs>
+          <rect x="40" y="50" width="560" height="16" rx="8" fill="url(#hf-nw1)"></rect>
+          <text x="40" y="38" text-anchor="start" style="font-size:15px;font-weight:700;fill:var(--color-accent-2)">0%</text>
+          <text x="600" y="38" text-anchor="end" style="font-size:15px;font-weight:700;fill:var(--color-heading)">100%</text>
+          <text x="40" y="92" text-anchor="start" style="font-size:13px;fill:var(--color-text)">目標部分集合と一致</text>
+          <text x="600" y="92" text-anchor="end" style="font-size:13px;fill:var(--color-text)">全ライブラリから取ったのと同程度</text>
+          <text x="320" y="118" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">← 小さいほど「目標を満たす実配列」らしい</text>
+        </svg>
+        <figcaption class="diagram__caption">NW1 の読み方（模式図）。全ライブラリと目標部分集合の離れ具合を 100% として、生成配列の性質の分布の離れ具合を百分率で表す。</figcaption>
+      </figure>
+
+      <h2>結果：何が分かったのか</h2>
+
+      <h3>実験の設定</h3>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title"><span class="badge">トイ実験</span></p>
+          <p>33×33 のマス目上に置いた「2 つの三日月」形の分布で、目標（どちらの三日月か）と、それに相関する副次的な性質（横方向の位置）を設定しました。目標ラベルの誤りの割合 α を 0（clean）、0.1（soft）、0.3（coarse）と変えています。</p>
+        </div>
+        <div class="card">
+          <p class="card__title"><span class="badge badge--accent-2">MPRA 実験</span></p>
+          <p>Sample らの 50 nt ランダム合成ライブラリ（280,000 配列）を使いました。目標は「MRL が上位 20% かつ MFE が上位 20%」を同時に満たすことです。MFE（最小自由エネルギー）は RNA の構造の安定性を表す値で、負の値をとり、値が高い（負が小さい）ほど構造が弱くなります。この共同目標を満たす配列はライブラリの 6.4% でした。生成配列の MRL は、別途学習した予測器（BiGRU）で評価しています。この予測器の精度は R² = 0.9032 です。</p>
+        </div>
+      </div>
+
+      <h3>トイ実験：目標は達成しても、副次的な性質がずれる</h3>
+      <p>ラベル誤りがない場合（clean, γ=1）、どの誘導手法も目標達成度はほぼ同じ（0.988〜0.997）でした。一方、副次的な性質の歪み（全変動距離、0 で一致）は classifier-free 系が 0.082〜0.098、predictor-guided 系が 0.063〜0.066 でした。ラベル誤りが多い coarse（α=0.3）では、classifier-free 系 0.186〜0.215 に対し predictor-guided 系 0.054〜0.057 と、差がさらに広がりました。</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">副次的な性質の歪み（全変動距離、0 で一致）</th>
+            <th scope="col">classifier-free 系</th>
+            <th scope="col">predictor-guided 系</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">clean（α=0, γ=1）</th>
+            <td>0.082〜0.098</td>
+            <td class="is-best">0.063〜0.066</td>
+          </tr>
+          <tr>
+            <th scope="row">coarse（α=0.3）</th>
+            <td>0.186〜0.215</td>
+            <td class="is-best">0.054〜0.057</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>さらに、ラベル誤りがあるとき、classifier-free 系の目標達成度は「本来あるべき値」を上回りました（soft: 本来 0.813 に対し 0.894〜0.895）。著者らはこれを、目標に関係する部分へ過度に集中している可能性があると解釈しています。目標達成度が高いことが、副次的な性質まで正しく再現できていることを意味するわけではない、という示唆です。</p>
+
+      <div class="callout callout--note">
+        <span class="callout__icon" aria-hidden="true">!</span>
+        <div class="callout__body">
+          <p><span class="badge badge--accent-2">soft（α=0.1）</span> classifier-free 系の目標達成度は 0.894〜0.895 で、本来あるべき値 0.813 を上回りました。目標達成度が高いほど良い、とは限りません。</p>
+        </div>
+      </div>
+
+      <h3>なぜ差が出るのか：真の答えとの比較</h3>
+      <p>トイ実験では、本来あるべき誘導（オラクル）を厳密に計算できます。Logit-CFG と DGM-post は γ=1 で同じ理想の分布を目指す方式なので、両者をオラクルと比べました。198 ケースの比較で、DGM-post はすべてのノイズ水準でオラクルに近い結果でした。たとえば clean では、オラクルとのずれ（KL ダイバージェンス）が Logit-CFG 0.680 に対し DGM-post 0.226 でした。</p>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">0.680</p>
+          <p class="stat__label">Logit-CFG のオラクルとのずれ（KL ダイバージェンス、clean）</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">0.226</p>
+          <p class="stat__label">DGM-post のオラクルとのずれ（KL ダイバージェンス、clean）</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">1.8〜5.7 倍</p>
+          <p class="stat__label">Logit-CFG の共通成分の大きさ（オラクル比）</p>
+        </div>
+      </div>
+
+      <p>誘導を「どの状態にも共通する成分」と「状態ごとの細かい成分」に分けて調べると、Logit-CFG は共通成分の向きはおおむね合っているものの、大きさがオラクルの 1.8〜5.7 倍と過大で、状態ごとの成分の一致度も低めでした。DGM-post は両成分ともオラクルとよく一致しました。著者らは、DGM-post が密度比を直接学習するのに対し、Logit-CFG は 2 つの出力の差として同じ信号を間接的に作る、というパラメータ化の違いを反映している可能性を挙げています。</p>
+
+      <h3>MPRA 実験：ヒット率と分布の忠実性は別物</h3>
+      <p>γ=1 での主な結果は次のとおりです。</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">手法</th>
+            <th scope="col">共同ヒット率</th>
+            <th scope="col">平均 NW1（MRL・MFE・GC）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">PG-rate / DGM-rate</th>
+            <td class="is-best">30.2%</td>
+            <td class="is-best">27%</td>
+          </tr>
+          <tr>
+            <th scope="row">DGM-post</th>
+            <td>27.7%</td>
+            <td>30%</td>
+          </tr>
+          <tr>
+            <th scope="row">classifier-free 系（3 種）</th>
+            <td>25.2〜25.5%</td>
+            <td>43%</td>
+          </tr>
+          <tr>
+            <th scope="row">参考: 実ライブラリ</th>
+            <td>6.4%</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <th scope="row">参考: 誘導なし</th>
+            <td>5.3%</td>
+            <td>—</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>ヒット率の差は数ポイントですが、分布の忠実性には大きな差がありました。特に GC 含量の NW1 は、classifier-free 系 23〜24% に対し predictor-guided 系は 4〜6% でした。GC 含量の平均値も、目標部分集合 0.434 に対し PG-rate 0.434、DGM-post 0.438、classifier-free 系 0.420〜0.422 です。上流 AUG（uAUG、5′UTR 内の AUG の出現頻度）も、目標部分集合 0.48% に対し predictor-guided 系 0.63〜0.68%、classifier-free 系 1.09〜1.12% でした。著者らは「ヒット率だけでは分布の忠実性を捉えられない」と結論づけています。</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">副次的な性質（γ=1）</th>
+            <th scope="col">目標部分集合</th>
+            <th scope="col">predictor-guided 系</th>
+            <th scope="col">classifier-free 系</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">GC 含量の NW1</th>
+            <td>—</td>
+            <td class="is-best">4〜6%</td>
+            <td>23〜24%</td>
+          </tr>
+          <tr>
+            <th scope="row">GC 含量の平均値</th>
+            <td>0.434</td>
+            <td>PG-rate 0.434、DGM-post 0.438</td>
+            <td>0.420〜0.422</td>
+          </tr>
+          <tr>
+            <th scope="row">uAUG の出現頻度</th>
+            <td>0.48%</td>
+            <td>0.63〜0.68%</td>
+            <td>1.09〜1.12%</td>
+          </tr>
+          <tr>
+            <th scope="row">MFE の NW1</th>
+            <td>—</td>
+            <td>42〜47%</td>
+            <td class="is-best">37%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout--note">
+        <span class="callout__icon" aria-hidden="true">!</span>
+        <div class="callout__body">
+          <p>ただし、すべての指標で predictor-guided 系が勝ったわけではありません。MFE の NW1 は classifier-free 系 37% のほうが、predictor-guided 系 42〜47% より小さい結果でした。</p>
+        </div>
+      </div>
+
+      <h3>誘導を強めたとき</h3>
+      <p>γ=3 まで誘導を強めると、classifier-free 系の共同ヒット率は 75〜76% と、predictor-guided 系の約 70% を上回りました。しかし classifier-free 系は平均 NW1 が 98% に達し、無効な配列が 10〜11% 含まれました。predictor-guided 系は無効配列の割合が 0.5% 未満、平均 NW1 も 43% 未満にとどまり、強い誘導の下でも安定していました。</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">γ=3</th>
+            <th scope="col">classifier-free 系</th>
+            <th scope="col">predictor-guided 系</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">共同ヒット率</th>
+            <td class="is-best">75〜76%</td>
+            <td>約 70%</td>
+          </tr>
+          <tr>
+            <th scope="row">平均 NW1</th>
+            <td>98%</td>
+            <td class="is-best">43% 未満</td>
+          </tr>
+          <tr>
+            <th scope="row">無効な配列の割合</th>
+            <td>10〜11%</td>
+            <td class="is-best">0.5% 未満</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>計算コストを考えると</h3>
+      <p>共同ヒット率を「1 ステップあたりの計算回数」で割った yield で比べると、γ=1 では DGM-post が 13.87 で最高でした（classifier-free 系 12.62〜12.76）。PG-rate／DGM-rate は 1 ステップに 51 回の計算が必要なため 0.59 にとどまります。著者らは、計算コストが重要な場面では PG-rate より DGM-post が有利だとしています。</p>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">13.87</p>
+          <p class="stat__label">DGM-post の yield（γ=1、最高）</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">12.62〜12.76</p>
+          <p class="stat__label">classifier-free 系の yield</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">0.59</p>
+          <p class="stat__label">PG-rate／DGM-rate の yield（1 ステップ 51 回の計算）</p>
+        </div>
+      </div>
+
+      <h3>その他の確認</h3>
+      <ul>
+        <li>翻訳開始に関わる Kozak 様配列（GCCACC）を含む骨組みから生成しても、両系統とも誘導なしより MRL が上がり、骨組みも保たれました。</li>
+        <li>生成配列は実配列と一致しておらず（最近傍の実配列との編集距離が一貫してゼロではない）、単なるコピーではないことが示唆されています。</li>
+        <li>別のデータで学習した外部予測器で評価し直しても、手法の順位はほぼ同じでした（順位相関 0.988）。</li>
+        <li>3 つの性質の同時分布で比べた指標（sliced Wasserstein 距離）でも、すべての γ で predictor-guided 系のほうが小さい値でした。</li>
+      </ul>
+
+      <h2>意義と限界</h2>
+      <p>本研究の意義は、5′UTR 設計向けの誘導手法を同じ土台で比べる枠組みを用意し、手法間で分布の忠実性と計算効率に差があることを示した点にあります。設計 AI の評価を「ヒット率」だけで行うのは不十分だ、という問題提起でもあります。主要ベンチマークでは、DGM-post が classifier-free 誘導より副次的な性質の分布をよく保ち、忠実性と計算効率のバランスが良いと著者らは結論づけています。</p>
+      <p>一方、著者らは次のような限界を明記しています。</p>
+      <ul>
+        <li>手法ごとに学習の目的・ネットワーク・計算予算が異なるため、誘導の介入点そのものの効果を完全には切り分けられていません。</li>
+        <li>実験は固定長 50 nt の 1 つの MPRA ライブラリに限られ、配列長・データセット・細胞の種類をまたいだ汎化は今後の検討課題です。</li>
+        <li>評価は学習済みの MRL 予測器と計算で求めた MFE に頼っており、実際の生物学的な検証が必要です。また、2 つの評価用予測器はいずれも同種の実験データ（ポリソームプロファイリング）に由来するため、予測誤差が相関している可能性があります。</li>
+        <li>GC 含量は目標ではなく、分布の忠実性を測るために使った指標であり、生物学的な改善を示すものではありません。</li>
+        <li>DGM-rate は γ=1 のみの評価で、DGM-post の γ≠1 は γ=1 用の部品を流用するヒューリスティックです。</li>
+      </ul>
+
+      <h2>まとめ</h2>
+      <p>HydraFlow は、5′UTR 設計向けの 6 種類の誘導手法を共通の生成基盤の上で比較した研究です。ヒット率が近い手法どうしでも、生成配列が実配列の分布にどれだけ近いかには大きな差がありました。predictor-guided 系、特に DGM-post が忠実性と計算効率のバランスに優れていたと報告しています。設計 AI を評価するときには、目標達成の割合に加えて分布の忠実性も見る必要がある、という点が本論文の主要なメッセージです。</p>
+
+    </div>
+
+    <section class="glossary">
+      <h2 class="glossary__title">用語集</h2>
+      <dl>
+        <dt>5′UTR（5′ untranslated region）</dt>
+        <dd>mRNA の開始コドンより上流にある、タンパク質に翻訳されない領域。リボソームの呼び込みと翻訳開始を調節します。</dd>
+
+        <dt>MRL（mean ribosome load、平均リボソーム負荷）</dt>
+        <dd>mRNA に結合しているリボソームの平均数。翻訳量の指標です。</dd>
+
+        <dt>MFE（minimum free energy、最小自由エネルギー）</dt>
+        <dd>RNA の二次構造の安定性を表す計算値。負の値で、高いほど構造が弱くなります。</dd>
+
+        <dt>誘導（guidance）／γ</dt>
+        <dd>生成モデルの出力を目標の性質へ寄せる仕組みと、その強さ。γ=1 で条件付き生成、γ&gt;1 で外挿です。</dd>
+
+        <dt>classifier-free guidance（CFG）</dt>
+        <dd>1 つのモデルの「条件あり」と「条件なし」の出力を組み合わせて誘導する方式。</dd>
+
+        <dt>predictor-guided</dt>
+        <dd>別途用意した予測器を使って、条件なしの生成を重み付けし直して誘導する方式。</dd>
+
+        <dt>離散フローマッチング（discrete flow matching）</dt>
+        <dd>全マスクの状態から、少しずつトークンを確定させてデータを生成するモデル。</dd>
+
+        <dt>正規化 Wasserstein-1 距離（NW1）</dt>
+        <dd>生成配列の性質の分布が、目標を満たす実配列の分布からどれだけ離れているかを表す百分率。0% で一致、100% で全ライブラリ並みです。</dd>
+
+        <dt>ヒット率／yield</dt>
+        <dd>目標を満たした生成配列の割合と、それを 1 ステップあたりの計算回数で割った値。</dd>
+      </dl>
+    </section>
+
+    <section class="paper-link">
+      <p class="paper-link__label">原論文</p>
+      <p class="paper-link__title">HydraFlow: A Controlled Comparison of Guidance Mechanisms for 5'UTR Design</p>
+      <p><a href="https://arxiv.org/abs/2612.03343" target="_blank" rel="noopener noreferrer">arXiv:2612.03343 を読む（arxiv.org）</a></p>
+    </section>
+
+    <nav class="article__nav">
+      <a href="../index.html">← 記事一覧へ戻る</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p>paper-lens — arXiv 論文の日本語解説</p>
+    </div>
+  </footer>
+</body>
+</html>
