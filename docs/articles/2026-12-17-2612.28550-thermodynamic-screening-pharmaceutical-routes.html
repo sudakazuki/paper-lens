@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>測定値のない反応の「発熱」はどこまで予測で言い切れるか — 機械学習と誤差の伝播で医薬品ルートをふるい分ける — paper-lens</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <p class="site-header__title"><a href="../index.html">paper-lens</a></p>
+    </div>
+  </header>
+
+  <main class="article">
+    <figure class="article__cover">
+      <img src="../assets/2026-12-17-2612.28550-thermodynamic-screening-pharmaceutical-routes-cover.png"
+           alt="「測定値のない反応の『発熱』はどこまで予測で言い切れるか」を 4 つの区画で示すインフォグラフィック。1「課題」は、予測には必ず誤差があり、測定値のない中間体を含む比較のうち、どの比較なら結論を出せるのかを問う。2「手法」は、機械学習（XGBoost）で分子の性質を予測し（学習データは標準生成エンタルピー 4,827 件、蒸発エンタルピー 2,498 件）、ヘスの法則で反応の熱に換算し、合成した誤差の 2 倍と比べて判定する 3 段階を示す。3「結果」は、気相の 43 反応のうち強発熱 16/17、中程度 6/15、ほぼ熱的中立 0/11 を判定でき、判定できた 22 反応はすべて正解だったことを示す。4「結果」は、差があると判定できた組がニトロ化合物の還元で 15 組中 4 組、溶媒の蒸発エネルギーで 28 組中 13 組にとどまり、同じ物質への 2 つのルートは発熱量の差 29 kJ/mol がしきい値 86 kJ/mol を下回るため発熱量では選べないことを示す。下部は「予測値を比べる前に、その差が誤差より十分に大きいかを確かめる必要がある」と結ぶ。">
+    </figure>
+
+    <h1 class="article__title">測定値のない反応の「発熱」はどこまで予測で言い切れるか — 機械学習と誤差の伝播で医薬品ルートをふるい分ける</h1>
+    <div class="article__meta">
+      <span>公開日：2026-12-17</span>
+      <span>arXiv：2612.28550</span>
+      <span>カテゴリ：physics.chem-ph, cs.LG</span>
+      <span>著者：Navin Rajapriya, Kotaro Kawajiri</span>
+    </div>
+
+    <div class="article__body">
+
+<h2>この論文のひとことまとめ</h2>
+
+<p>分子の熱的な性質を機械学習で予測し、反応で出入りする熱と、溶媒の蒸発に必要なエネルギーを見積もる研究です。予測の誤差も計算に含め、「この予測で結論を出してよいか」を比較ごとに判定します。参照値のある 43 反応で試すと、22 反応で発熱か吸熱かを判定でき、その 22 件はすべて正解でした。強い発熱反応に限ると、17 反応中 16 反応を判定できました。一方、反応や溶媒どうしの差については、結論を出せない組が多く残りました。</p>
+
+<div class="stat-grid">
+<div class="stat">
+<p class="stat__value">22 / 43</p>
+<p class="stat__label">発熱か吸熱かを判定できた反応</p>
+</div>
+<div class="stat">
+<p class="stat__value">22 / 22</p>
+<p class="stat__label">判定できた反応のうち正解</p>
+</div>
+<div class="stat">
+<p class="stat__value">16 / 17</p>
+<p class="stat__label">強い発熱反応で判定できた反応</p>
+</div>
+</div>
+
+<h2>なぜこの研究が重要か</h2>
+
+<p>医薬品の製造法を考える初期段階では、目的の物質にたどり着く合成経路の候補をいくつも比べます。この段階をルート探索（route scouting）と呼びます。</p>
+
+<p>比較の材料の 1 つが熱です。反応がどれだけ熱を出すか、溶媒の回収にどれだけエネルギーが要るかは、早めに見当を付けたい情報です。ところが、候補に挙がる中間体（合成の途中でできる物質）には測定値がないことがあります。</p>
+
+<p>そこで予測値を使うわけですが、予測には必ず誤差があります。同じ予測値でも、「発熱である」とは言えるのに、「A のほうが B より発熱が大きい」とは言えない場合があります。この論文は、その線引きを数値で示そうとしています。</p>
+
+<h2>背景：何が問題だったのか</h2>
+
+<p>反応の熱を知る方法には、それぞれ制約や特徴があります。</p>
+
+<div class="card-grid">
+<div class="card">
+<p class="card__title">測定する</p>
+<p>反応熱量測定や示差走査熱量測定（DSC）があります。ただし、現物の試料が必要です。</p>
+</div>
+<div class="card">
+<p class="card__title">計算で推定する</p>
+<p>分子を部分構造に分けて見積もるグループ寄与法は、素早い推定に使われてきました。量子化学計算も、反応エネルギーの計算やプロセスの安全評価に利用されています。</p>
+</div>
+<div class="card">
+<p class="card__title">機械学習で予測する</p>
+<p>1 つの反応ファミリーの中で反応熱を予測し、熱的な危険度を分類した先行研究があります。</p>
+</div>
+</div>
+
+<p>誤差の伝播を扱った研究もすでにあります。著者らが問うのは、機械学習の予測値と表に載っている値を組み合わせたとき、「どの比較なら結論を出せるのか」です。</p>
+
+<p>著者らの仮説は次のとおりです。強い発熱反応の大半は発熱だと判定でき、熱の出入りが小さい反応は判定できないまま残る、というものです。</p>
+
+<h2>提案手法：何をしたのか</h2>
+
+<p>全体は 3 段階です。分子の性質を予測し、反応や溶媒の熱に換算し、誤差と比べて判定します。</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 440 514" width="440" role="img" aria-label="予測から判定までの流れ。分子の構造を 2,276 個の特徴量に変換し、XGBoost で標準生成エンタルピーと蒸発エンタルピーを予測する。前者はヘスの法則で反応の熱に、後者は分子量で割って 1 kg あたりの蒸発エネルギーに換算する。値や差が、合成した誤差の 2 倍を超えれば判定できた、超えなければ判定できないとする。">
+<defs>
+<marker id="th-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path class="edge-arrow" d="M0,0 L8,3 L0,6 z"></path></marker>
+</defs>
+<rect x="100" y="8" width="240" height="50" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+<text x="220.0" y="29.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">分子の構造</text>
+<text x="220.0" y="49.0" text-anchor="middle" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">2,276 個の特徴量に変換</text>
+<path class="edge" d="M220,58 L220,80" marker-end="url(#th-arrow)"></path>
+<rect class="node" x="100" y="84" width="240" height="38" rx="8"></rect>
+<text x="220.0" y="108.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">XGBoost で予測</text>
+<path class="edge" d="M160,122 L110,150" marker-end="url(#th-arrow)"></path>
+<path class="edge" d="M280,122 L330,150" marker-end="url(#th-arrow)"></path>
+<rect x="8" y="154" width="204" height="38" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+<text x="110.0" y="178.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">標準生成エンタルピー</text>
+<rect x="228" y="154" width="204" height="38" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+<text x="330.0" y="178.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">蒸発エンタルピー</text>
+<path class="edge" d="M110,192 L110,216" marker-end="url(#th-arrow)"></path>
+<path class="edge" d="M330,192 L330,216" marker-end="url(#th-arrow)"></path>
+<rect class="node" x="8" y="220" width="204" height="54" rx="8"></rect>
+<text x="110.0" y="243.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">ヘスの法則で計算</text>
+<text x="110.0" y="263.0" text-anchor="middle" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">よく知られた小分子は表の値</text>
+<rect class="node" x="228" y="220" width="204" height="54" rx="8"></rect>
+<text x="330.0" y="243.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">分子量で割る</text>
+<text x="330.0" y="263.0" text-anchor="middle" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">1 kg あたりにそろえる</text>
+<path class="edge" d="M110,274 L110,298" marker-end="url(#th-arrow)"></path>
+<path class="edge" d="M330,274 L330,298" marker-end="url(#th-arrow)"></path>
+<rect x="8" y="302" width="204" height="38" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+<text x="110.0" y="326.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">反応の熱（kJ/mol）</text>
+<rect x="228" y="302" width="204" height="38" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+<text x="330.0" y="326.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">蒸発エネルギー（MJ/kg）</text>
+<path class="edge" d="M110,340 L160,368" marker-end="url(#th-arrow)"></path>
+<path class="edge" d="M330,340 L280,368" marker-end="url(#th-arrow)"></path>
+<rect class="node" x="50" y="372" width="340" height="54" rx="8"></rect>
+<text x="220.0" y="395.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">誤差と比べて判定</text>
+<text x="220.0" y="415.0" text-anchor="middle" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">値や差が、合成した誤差の 2 倍を超えるか</text>
+<path class="edge" d="M160,426 L110,464" marker-end="url(#th-arrow)"></path>
+<path class="edge" d="M280,426 L330,464" marker-end="url(#th-arrow)"></path>
+<text x="112" y="448" text-anchor="end" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">超える</text>
+<text x="328" y="448" text-anchor="start" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">超えない</text>
+<rect x="8" y="468" width="204" height="38" rx="8" fill="none" stroke="var(--color-accent)" stroke-width="1.5"></rect>
+<text x="110.0" y="492.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">判定できた</text>
+<rect x="228" y="468" width="204" height="38" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+<text x="330.0" y="492.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">判定できない</text>
+</svg>
+<figcaption class="diagram__caption">予測から判定までの流れ（模式図）。</figcaption>
+</figure>
+
+<h3>段階 1: 分子の性質を予測する</h3>
+
+<p>予測する性質は 2 つです。</p>
+
+<div class="card-grid">
+<div class="card">
+<p class="card__title">標準生成エンタルピー（enthalpy of formation）</p>
+<p>反応の熱を計算するための、物質ごとの入力値です。学習データは 4,827 件です。</p>
+</div>
+<div class="card">
+<p class="card__title">蒸発エンタルピー（enthalpy of vaporization）</p>
+<p>液体を気化させるのに必要な熱です。学習データは 2,498 件です。</p>
+</div>
+</div>
+
+<p>分子の構造は 2,276 個の数値（特徴量）に変換します。予測モデルは、多数の決定木を順に足し合わせる XGBoost です。</p>
+
+<p>評価にはグループ化交差検証（grouped cross-validation）を使いました。データを 10 分割し、学習に使っていない分子で精度を測る方法です。同じ構造の分子が学習側とテスト側の両方に入らないようにしています。</p>
+
+<h3>段階 2: 反応の熱に換算する</h3>
+
+<p>反応で出入りする熱は、反応エンタルピー（reaction enthalpy）で表します。値が負なら発熱、正なら吸熱です。</p>
+
+<p>計算にはヘスの法則（Hess's law）を使います。生成物の生成エンタルピーの合計から、反応物の合計を引く関係です。水素や水などのよく知られた小さな分子には表の値を使い、残りの分子にはモデルの予測値を使います。</p>
+
+<p>溶媒については、蒸発エンタルピーを分子量で割り、1 kg あたりのエネルギー（MJ/kg）にそろえて比べます。</p>
+
+<h3>段階 3: 誤差と比べて判定する</h3>
+
+<p>この論文の中心となる段階です。まず、交差検証で得た予測誤差から、典型的な誤差の大きさ σ を決めます。対象となる中性の有機分子では、生成エンタルピーが 30.5 kJ/mol、蒸発エンタルピーが 4.8 kJ/mol でした。</p>
+
+<div class="stat-grid">
+<div class="stat">
+<p class="stat__value">30.5 kJ/mol</p>
+<p class="stat__label">生成エンタルピーの σ</p>
+</div>
+<div class="stat">
+<p class="stat__value">4.8 kJ/mol</p>
+<p class="stat__label">蒸発エンタルピーの σ</p>
+</div>
+</div>
+
+<p>次に、各物質の誤差を反応全体の誤差へ合成します。これを不確かさの伝播（uncertainty propagation）と呼びます。そのうえで、次のように判定します。</p>
+
+<ul>
+<li>反応の熱の絶対値が、合成した誤差の 2 倍を超える → 発熱か吸熱かを<strong>判定できた（resolved）</strong></li>
+<li>超えない → <strong>判定できない（unresolved）</strong></li>
+</ul>
+
+<p>2 つの候補の差を比べるときも、差が合成した誤差の 2 倍を超えるかどうかで決めます。たとえば、予測が必要な物質が 2 つ（係数がともに 1）の反応では、±86 kJ/mol がしきい値です。この値は予測する物質の数によって変わります。</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 440 152" width="440" role="img" aria-label="判定の考え方を示す数直線。反応の熱が −86 kJ/mol より小さければ発熱、+86 kJ/mol より大きければ吸熱と判定でき、その間は判定できない。">
+<rect x="134" y="44" width="172" height="52" rx="6" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<path class="edge" d="M10,70 L430,70"></path>
+<path class="edge" d="M220,60 L220,80"></path>
+<text x="67" y="24" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-accent)">判定できた</text>
+<text x="220" y="24" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">判定できない</text>
+<text x="373" y="24" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-accent)">判定できた</text>
+<text x="67" y="58" text-anchor="middle" style="font-size:14px;font-weight:400;fill:var(--color-text)">発熱</text>
+<text x="373" y="58" text-anchor="middle" style="font-size:14px;font-weight:400;fill:var(--color-text)">吸熱</text>
+<text x="134" y="118" text-anchor="middle" style="font-size:14px;font-weight:400;fill:var(--color-text)">−86</text>
+<text x="220" y="118" text-anchor="middle" style="font-size:14px;font-weight:400;fill:var(--color-text)">0</text>
+<text x="306" y="118" text-anchor="middle" style="font-size:14px;font-weight:400;fill:var(--color-text)">+86</text>
+<text x="220" y="142" text-anchor="middle" style="font-size:13px;font-weight:400;fill:var(--color-text-muted)">反応の熱（kJ/mol）</text>
+</svg>
+<figcaption class="diagram__caption">判定の考え方（予測が必要な物質が 2 つ、係数がともに 1 の反応の例）。</figcaption>
+</figure>
+
+<h2>結果：何が分かったのか</h2>
+
+<h3>43 反応での検証</h3>
+
+<p>米国の公開データベース NIST WebBook の値から計算した反応の熱を参照値とし、43 の気相反応で確かめました。強発熱は参照値が −100 kJ/mol 以下、ほぼ熱的中立は絶対値が 30 kJ/mol 未満の反応です。</p>
+
+<table class="compare-table">
+<thead>
+<tr><th scope="col">分類</th><th scope="col">反応数</th><th scope="col">判定でき、正しかった</th><th scope="col">判定できなかった</th><th scope="col">判定したが誤り</th><th scope="col">絶対誤差の中央値（kJ/mol）</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">強発熱</th><td>17</td><td>16</td><td>1</td><td>0</td><td>42.1</td></tr>
+<tr><th scope="row">中程度</th><td>15</td><td>6</td><td>9</td><td>0</td><td>20.8</td></tr>
+<tr><th scope="row">ほぼ熱的中立</th><td>11</td><td>0</td><td>11</td><td>0</td><td>20.7</td></tr>
+<tr><th scope="row">全体</th><td>43</td><td>22</td><td>21</td><td>0</td><td>24.6</td></tr>
+</tbody>
+</table>
+
+<p>強い発熱反応はほとんど判定でき、熱の出入りが小さい反応は判定できずに残りました。仮説に沿った結果です。強発熱で唯一判定できなかったのは、エチレンの水素化でした。</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 440 150" width="440" role="img" aria-label="43 反応の判定結果。判定でき正しかった反応は、強発熱が 17 件中 16 件、中程度が 15 件中 6 件、ほぼ熱的中立が 11 件中 0 件。残りは判定できなかった。">
+<text x="94" y="24" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">強発熱</text>
+<rect x="104" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="121" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="138" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="155" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="172" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="189" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="206" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="223" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="240" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="257" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="274" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="291" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="308" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="325" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="342" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="359" y="8" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="376" y="8" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<text x="397" y="24" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">16/17</text>
+<text x="94" y="62" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">中程度</text>
+<rect x="104" y="46" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="121" y="46" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="138" y="46" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="155" y="46" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="172" y="46" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="189" y="46" width="14" height="22" rx="2" fill="var(--color-accent)"></rect>
+<rect x="206" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="223" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="240" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="257" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="274" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="291" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="308" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="325" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="342" y="46" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<text x="363" y="62" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">6/15</text>
+<text x="94" y="100" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">ほぼ熱的中立</text>
+<rect x="104" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="121" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="138" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="155" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="172" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="189" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="206" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="223" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="240" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="257" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<rect x="274" y="84" width="14" height="22" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<text x="295" y="100" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0/11</text>
+<rect x="60" y="128" width="13" height="13" rx="2" fill="var(--color-accent)"></rect>
+<text x="80" y="139" text-anchor="start" style="font-size:13px;font-weight:400;fill:var(--color-text)">判定でき、正しかった</text>
+<rect x="250" y="128" width="13" height="13" rx="2" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<text x="270" y="139" text-anchor="start" style="font-size:13px;font-weight:400;fill:var(--color-text)">判定できなかった</text>
+</svg>
+<figcaption class="diagram__caption">43 反応の判定結果（1 マス = 1 反応）。</figcaption>
+</figure>
+
+<p>予測値に誤差の 2 倍の幅を付けた区間は、およそ 95% の確率で正しい値を含むように作られています。実際に参照値が入ったのは、43 反応中 41 反応でした。</p>
+
+<p>結果は σ の選び方にも左右されます。無機化合物なども含む全データから求めた σ（62.0 kJ/mol）を使うと、判定できる反応は 9 件に減ります。この場合も誤りは 0 件でした。</p>
+
+<table class="compare-table">
+<thead>
+<tr><th scope="col">σ の求め方</th><th scope="col">σ（kJ/mol）</th><th scope="col">判定できた反応</th><th scope="col">判定したが誤り</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">対象となる中性の有機分子</th><td>30.5</td><td>22 件</td><td>0 件</td></tr>
+<tr><th scope="row">無機化合物なども含む全データ</th><td>62.0</td><td>9 件</td><td>0 件</td></tr>
+</tbody>
+</table>
+
+<h3>事例 1: ニトロ化合物の還元</h3>
+
+<p>1 つ目の事例は、ニトロアレーンをアニリンに還元する反応です。医薬品の合成でよく使われ、発熱の大きい工程です。</p>
+
+<p>調べた 6 件はすべて発熱と判定されました。予測された放熱量は 400〜570 kJ/mol です。</p>
+
+<p>ところが、6 件から作れる 15 組の比較で、差があると言えたのは 4 組だけでした。4 組とも、放熱量の予測値が最も大きい 3-クロロ-4-フルオロニトロベンゼンを含みます。発熱の大きい順に 6 件を並べることは、この精度では支持されません。</p>
+
+<div class="stat-grid">
+<div class="stat">
+<p class="stat__value">6 / 6 件</p>
+<p class="stat__label">発熱と判定された反応</p>
+</div>
+<div class="stat">
+<p class="stat__value">4 / 15 組</p>
+<p class="stat__label">放熱量に差があると言えた比較</p>
+</div>
+</div>
+
+<h3>事例 2: 溶媒の蒸発エネルギー</h3>
+
+<p>2 つ目は、溶媒 8 種の比較です。28 組のうち 13 組で差を判定できました。いずれも有機溶媒で、表のアルファベット表記の正式名は表の下に示します。</p>
+
+<table class="compare-table">
+<thead>
+<tr><th scope="col">溶媒</th><th scope="col">予測値（MJ/kg）</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">DMF</th><td>0.618</td></tr>
+<tr><th scope="row">NMP</th><td>0.592</td></tr>
+<tr><th scope="row">GVL</th><td>0.558</td></tr>
+<tr><th scope="row">Cyrene</th><td>0.483</td></tr>
+<tr><th scope="row">酢酸エチル</th><td>0.414</td></tr>
+<tr><th scope="row">2-MeTHF</th><td>0.382</td></tr>
+<tr><th scope="row">CPME</th><td>0.357</td></tr>
+<tr><th scope="row">ジクロロメタン</th><td>0.352</td></tr>
+</tbody>
+</table>
+
+<ul>
+<li><strong>DMF</strong>: N,N-ジメチルホルムアミド</li>
+<li><strong>NMP</strong>: N-メチル-2-ピロリドン</li>
+<li><strong>GVL</strong>: γ-バレロラクトン</li>
+<li><strong>Cyrene</strong>: ジヒドロレボグルコセノン</li>
+<li><strong>2-MeTHF</strong>: 2-メチルテトラヒドロフラン</li>
+<li><strong>CPME</strong>: シクロペンチルメチルエーテル</li>
+</ul>
+
+<p>値の高い 3 種（DMF、NMP、GVL）と、低い 4 種（酢酸エチル、2-MeTHF、CPME、ジクロロメタン）は区別できました。ただし、GVL と酢酸エチルの差はしきい値すれすれです。それぞれの群の中では差を判定できず、中間の Cyrene は CPME とだけ区別できました。</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 440 264" width="440" role="img" aria-label="溶媒 8 種の蒸発エネルギー予測値の棒グラフ（MJ/kg）。値の高い 3 種は DMF 0.618、NMP 0.592、GVL 0.558。中間は Cyrene 0.483。値の低い 4 種は酢酸エチル 0.414、2-MeTHF 0.382、CPME 0.357、ジクロロメタン 0.352。">
+<text x="106" y="21" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">DMF</text>
+<rect x="114" y="6" width="247.2" height="20" rx="3" fill="var(--color-accent)"></rect>
+<text x="367.2" y="21" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.618</text>
+<text x="106" y="49" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">NMP</text>
+<rect x="114" y="34" width="236.8" height="20" rx="3" fill="var(--color-accent)"></rect>
+<text x="356.8" y="49" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.592</text>
+<text x="106" y="77" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">GVL</text>
+<rect x="114" y="62" width="223.2" height="20" rx="3" fill="var(--color-accent)"></rect>
+<text x="343.2" y="77" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.558</text>
+<text x="106" y="105" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">Cyrene</text>
+<rect x="114" y="90" width="193.2" height="20" rx="3" fill="var(--color-text-muted)"></rect>
+<text x="313.2" y="105" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.483</text>
+<text x="106" y="133" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">酢酸エチル</text>
+<rect x="114" y="118" width="165.6" height="20" rx="3" fill="var(--color-accent-2)"></rect>
+<text x="285.6" y="133" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.414</text>
+<text x="106" y="161" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">2-MeTHF</text>
+<rect x="114" y="146" width="152.8" height="20" rx="3" fill="var(--color-accent-2)"></rect>
+<text x="272.8" y="161" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.382</text>
+<text x="106" y="189" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">CPME</text>
+<rect x="114" y="174" width="142.8" height="20" rx="3" fill="var(--color-accent-2)"></rect>
+<text x="262.8" y="189" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.357</text>
+<text x="106" y="217" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">ジクロロメタン</text>
+<rect x="114" y="202" width="140.8" height="20" rx="3" fill="var(--color-accent-2)"></rect>
+<text x="260.8" y="217" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">0.352</text>
+<rect x="30" y="242" width="13" height="13" rx="2" fill="var(--color-accent)"></rect>
+<text x="50" y="253" text-anchor="start" style="font-size:13px;font-weight:400;fill:var(--color-text)">値の高い 3 種</text>
+<rect x="175" y="242" width="13" height="13" rx="2" fill="var(--color-text-muted)"></rect>
+<text x="195" y="253" text-anchor="start" style="font-size:13px;font-weight:400;fill:var(--color-text)">中間</text>
+<rect x="265" y="242" width="13" height="13" rx="2" fill="var(--color-accent-2)"></rect>
+<text x="285" y="253" text-anchor="start" style="font-size:13px;font-weight:400;fill:var(--color-text)">値の低い 4 種</text>
+</svg>
+<figcaption class="diagram__caption">溶媒の蒸発エネルギーの予測値（MJ/kg）。高い 3 種と低い 4 種は区別できるが、各群の中では差を判定できない。</figcaption>
+</figure>
+
+<div class="callout">
+<span class="callout__icon" aria-hidden="true">!</span>
+<div class="callout__body">
+<p>たとえば DMF と GVL の差は 0.06 MJ/kg で、判定に必要な 0.16 MJ/kg に届きません。DMF を GVL に替えれば蒸発のエネルギーを減らせるとは、この予測からは言えないことになります。</p>
+</div>
+</div>
+
+<h3>事例 3: 同じ物質への 2 つのルート</h3>
+
+<p>3 つ目は、1-ベンジルピペリジン-4-オール（1-benzylpiperidin-4-ol）を作る 2 つのルートの比較です。</p>
+
+<div class="card-grid">
+<div class="card">
+<p class="card__title">還元的アミノ化（reductive amination）</p>
+<p>−173 ± 53 kJ/mol。原料のアミンをベンズアルデヒドと結び付け、水素で還元する反応です。</p>
+</div>
+<div class="card">
+<p class="card__title">アルキル化（alkylation）</p>
+<p>−143 ± 53 kJ/mol。同じアミンに、塩化ベンジルから炭素を含む部分（ベンジル基）を移して結合させる反応です。</p>
+</div>
+</div>
+
+<p>「±」は 1σ の幅です。どちらも発熱と判定されました。</p>
+
+<p>次に、両者の差を比べます。原料のアミンと生成物は両ルートに共通なので、その予測誤差は差を取ると打ち消し合います。残るのはベンズアルデヒドと塩化ベンジルの 2 物質の誤差だけで、しきい値は段階 3 の例と同じ 86 kJ/mol になります。</p>
+
+<p>しかし、実際の差は 29 kJ/mol で、このしきい値を大きく下回ります。発熱量を根拠にどちらかのルートを選ぶことはできません。</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 440 84" width="440" role="img" aria-label="2 つのルートの発熱量の差は 29 kJ/mol で、判定に必要なしきい値 86 kJ/mol を下回る。">
+<text x="110" y="25" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">実際の差</text>
+<rect x="120" y="8" width="81.2" height="24" rx="3" fill="var(--color-accent)"></rect>
+<text x="209" y="25" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">29 kJ/mol</text>
+<text x="110" y="67" text-anchor="end" style="font-size:14px;font-weight:400;fill:var(--color-text)">しきい値</text>
+<rect x="120" y="50" width="240.8" height="24" rx="3" fill="var(--color-border)" stroke="var(--color-text-muted)" stroke-width="1"></rect>
+<text x="368" y="67" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">86 kJ/mol</text>
+</svg>
+<figcaption class="diagram__caption">2 つのルートの発熱量の差と、判定に必要なしきい値。</figcaption>
+</figure>
+
+<h2>意義と限界</h2>
+
+<p>この論文が示したのは、予測による熱のふるい分けが、どの細かさまで使えるかです。著者らは用途を 2 つに分けています。1 つは発熱か吸熱かを定めること、もう 1 つは候補どうしの大きさを比べることです。前者ができても、後者ができるとは限りません。</p>
+
+<p>結論を出せない場合を明示できることも、この方法の特徴です。後続の測定計画に役立つ可能性はありますが、実験上の判断が実際に変わるかどうかは検証されていません。</p>
+
+<p>論文は、次のような限界を挙げています。</p>
+
+<ul>
+<li><strong>気相の値である</strong>: 実際の工程に当てはめるには、溶液の効果や相変化、反応の速さなどを別に評価する必要があります。</li>
+<li><strong>安全性の判定ではない</strong>: 運転時の危険性や、溶媒回収に必要な総エネルギーを示すものではありません。強発熱と判定された工程には、スケールアップの前に熱量測定による危険性評価が必要です。</li>
+<li><strong>検証の範囲が限られる</strong>: 43 反応は小さな分子が中心です。うち 32 反応は予測対象の物質を共有しており、互いに独立ではありません。大きな医薬中間体でも同じように使えるかは示されていません。</li>
+<li><strong>学習データの多くが推算値である</strong>: 生成エンタルピーのデータは大半が推算値です。交差検証の精度は、そのデータ集との一致の度合いを表します。</li>
+<li><strong>誤差の扱いに仮定がある</strong>: σ は全分子で共通とし、誤差は互いに独立でほぼ正規分布に従うと仮定しています。</li>
+</ul>
+
+<p>また、この研究で新たな実験は行われていません。著者 2 名は、使用したソフトウェア Multi-Sigma-Alchemy の開発元である AIZOTH Inc. の従業員で、論文の利益相反欄にもそう記されています。</p>
+
+<h2>まとめ</h2>
+
+<p>機械学習の予測値に誤差の伝播を組み合わせると、強い発熱反応の多くは、測定値がなくても発熱だと判定できました。一方で、候補どうしの発熱量や溶媒の蒸発エネルギーの差は、誤差に埋もれて判定できないことが多くありました。予測値を比べる前に、その差が誤差より十分に大きいかを確かめる必要があることを、具体的な数値で示した研究です。</p>
+
+    </div>
+
+    <section class="glossary">
+      <h2 class="glossary__title">用語集</h2>
+      <dl>
+<dt>反応エンタルピー（reaction enthalpy）</dt>
+<dd>反応で放出・吸収される熱。負なら発熱、正なら吸熱。この論文では 298.15 K の気相での標準値を指す。</dd>
+<dt>標準生成エンタルピー（enthalpy of formation）</dt>
+<dd>反応エンタルピーを計算するための、物質ごとの入力値。</dd>
+<dt>ヘスの法則（Hess's law）</dt>
+<dd>生成物と反応物の生成エンタルピーの差から、反応エンタルピーを求める関係。</dd>
+<dt>蒸発エンタルピー（enthalpy of vaporization）</dt>
+<dd>液体を気化させるのに必要な熱。</dd>
+<dt>不確かさの伝播（uncertainty propagation）</dt>
+<dd>個々の予測値の誤差を、計算結果の誤差へ合成すること。</dd>
+<dt>判定できた／できない（resolved / unresolved）</dt>
+<dd>値や差が、合成した誤差の 2 倍を超えるかどうかによる区別。</dd>
+<dt>グループ化交差検証（grouped cross-validation）</dt>
+<dd>同じ構造の分子が学習側とテスト側に分かれないようにして、予測精度を測る方法。</dd>
+<dt>ニトロアレーン還元（nitroarene reduction）</dt>
+<dd>芳香環に付いたニトロ基をアミノ基に変え、アニリン類を得る反応。</dd>
+<dt>ルート探索（route scouting）</dt>
+<dd>目的の物質への合成経路の候補を比較検討する段階。</dd>
+      </dl>
+    </section>
+
+    <section class="paper-link">
+      <p class="paper-link__label">原論文</p>
+      <p class="paper-link__title">Thermodynamic Screening of Pharmaceutical Routes for Strongly Exothermic Steps Using Machine Learning</p>
+      <p><a href="https://arxiv.org/abs/2612.28550" target="_blank" rel="noopener noreferrer">arXiv:2612.28550 を読む（arxiv.org）</a></p>
+    </section>
+
+    <nav class="article__nav">
+      <a href="../index.html">← 記事一覧へ戻る</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p>paper-lens — arXiv 論文の日本語解説</p>
+    </div>
+  </footer>
+</body>
+</html>
