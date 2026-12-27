@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>核酸医薬の「効き目を左右する特徴」を LLM は自分で見つけられるか — 8 モデルに特徴量のコードを書かせて比べた「OligoBench」 — paper-lens</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <p class="site-header__title"><a href="../index.html">paper-lens</a></p>
+    </div>
+  </header>
+
+  <main class="article">
+    <figure class="article__cover">
+      <img src="../assets/2026-12-22-2612.36282-oligobench-foundation-models-oligonucleotide-design-cover.png"
+           alt="「核酸医薬の『効き目を左右する特徴』を LLM は見つけられるか」を 5 つの区画で示すインフォグラフィック。1「課題」は、活性の予測には分子の性質を数値（特徴量）に置き換える必要があり、従来はどの性質を数値にするかをおおむね人が事前に決めてきたことを示す。2「手法」は、分子の表記と標的の全長配列の 2 つを渡し、LLM が特徴量を計算する関数のコードを書き、標的の情報を使わない基準手法に付け足し、固定した予測器と 4 データセットで精度の差を測る流れを示す。3「結果」は、8 モデルすべてが基準を上回ったことを PCC の棒で示し、基準と首位は OpenASO が 0.332 と 0.620（GPT 5.6 Sol）、ASOptimizer が 0.644 と 0.675（Kimi K3）、Huesken が 0.590 と 0.679（GPT 5.6 Sol）、Ichihara が 0.440 と 0.662（GPT 5.6 Sol）で、値はデータセットをまたいで比べられないと注記する。4 は、結合位置を探すよう促す指示がなくても、32 個のコードのうち 31 個が分子と対になる配列を標的 RNA から探したことを示す。5「限界」は、同じ遺伝子が学習とテストの両方に現れる条件での結果で未知の遺伝子での性能は未報告であること、siRNA の 2 データセットではより強い予測器を使うと平均の改善幅が縮んだことを示す。">
+    </figure>
+
+    <h1 class="article__title">核酸医薬の「効き目を左右する特徴」を LLM は自分で見つけられるか — 8 モデルに特徴量のコードを書かせて比べた「OligoBench」</h1>
+    <div class="article__meta">
+      <span>公開日：2026-12-22</span>
+      <span>arXiv：2612.36282</span>
+      <span>カテゴリ：cs.AI, cs.LG, q-bio.QM</span>
+      <span>著者：Pedram Hosseini, Alexander J. Kral, Poorya Hosseini</span>
+    </div>
+
+    <div class="article__body">
+
+      <h2>この論文のひとことまとめ</h2>
+      <p>RNA を狙う短い核酸分子の活性を予測するとき、「何を測れば予測に役立つか」を大規模言語モデル（LLM）自身に考えさせるベンチマーク「OligoBench」が提案されました。LLM に渡すのは、分子の表記と標的 RNA の全長配列だけです。LLM はそこから、予測の手がかりとなる数値（特徴量）を計算するコードを書きます。4 つのデータセットで比べたところ、動作するコードを返した 8 モデルすべてが、オリゴ核酸側の情報だけを使う（標的の情報を使わない）基準手法を上回りました。ただし、同じ遺伝子が学習とテストの両方に現れる条件での結果です。また、siRNA の 2 データセットでは、より強い予測器を使うと平均の改善幅が縮みました。</p>
+
+      <h2>なぜこの研究が重要か</h2>
+      <p>オリゴ核酸（oligonucleotide）は、RNA に働きかける短い核酸分子です。同じ RNA を狙う分子でも、活性は大きく異なります。配列や化学修飾、標的への近づきやすさ、RNA の構造、実験条件などが影響するためです。</p>
+      <p>活性を機械学習で予測するには、分子の性質を数値に置き換える必要があります。従来、どの性質を数値にするかは、おおむね人が事前に決めてきました。この研究は、その「何に注目するか」の判断を LLM に任せられるかを問います。</p>
+      <p>評価の対象が予測値ではなくコードである点も特徴です。LLM が何に注目したのかを、人が後から読んで確かめられます。</p>
+
+      <h2>背景：何が問題だったのか</h2>
+      <p>この研究が扱う分子は 2 種類です。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title">ASO（antisense oligonucleotide）</p>
+          <p>標的の RNA に相補的に、つまり対になる塩基どうしで結合する短い合成核酸です。本論文では、標的 RNA を減らすタイプに限定しています。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">siRNA（small interfering RNA）</p>
+          <p>短い二本鎖の RNA です。2 本のうちガイド鎖と呼ばれる側が標的と対を作り、その働きを抑えます。</p>
+        </div>
+      </div>
+      <p>典型的な予測手法は、分子の配列を決まった方法で数値にします。連続する k 個の塩基の出現数を数える k-mer や、各位置の塩基を 0 と 1 で表す one-hot が代表例です。</p>
+      <p>こうした表現には、標的側の情報が明示的に含まれません。標的の文脈を取り込む手法も登場していますが、何を表現するかは概ね人が指定してきました。モデル自身が、必要な生物学的情報とその取り出し方を決められるかは、別の問題として残っていました。</p>
+
+      <h2>提案手法：何をしたのか</h2>
+
+      <h3>LLM は予測せず、特徴量のコードを書く</h3>
+      <p>OligoBench では、LLM は活性を直接予測しません。評価は次の流れで進みます。</p>
+      <div class="timeline">
+        <div class="timeline__step">
+          <p class="timeline__step-title">1. 課題を伝える</p>
+          <p>LLM に課題の説明と、入力となる 2 列のデータの形式を伝える。</p>
+        </div>
+        <div class="timeline__step">
+          <p class="timeline__step-title">2. コードを書く</p>
+          <p>LLM が、特徴量を計算する関数 <code>compute_features</code> を書く。</p>
+        </div>
+        <div class="timeline__step">
+          <p class="timeline__step-title">3. 基準に付け足す</p>
+          <p>得られた特徴量を、基準手法（ベースライン）の特徴量に付け足す。</p>
+        </div>
+        <div class="timeline__step">
+          <p class="timeline__step-title">4. 精度の差を測る</p>
+          <p>固定した予測器を学習させ、予測精度がどれだけ上がるかを測る。</p>
+        </div>
+      </div>
+      <p>基準手法の特徴量には、背景で触れた既存の表現を使います。ASO では k-mer（化学修飾の種類ごとの数も含む）、siRNA では one-hot です。どちらも標的 RNA の情報は使いません。</p>
+      <p>予測器は、多数の決定木を組み合わせるランダムフォレスト（random forest）に統一しています。予測器をそろえることで、特徴量の違いを比べやすくなります。</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 480 400" width="480" role="img" aria-label="特徴量の合流を示す模式図。オリゴ核酸の HELM 表記と標的 RNA の全長配列から、LLM が書いた compute_features が特徴量を計算する。これを、標的 RNA の情報を使わない基準手法の特徴量（ASO は k-mer、siRNA は one-hot）に付け足し、固定した予測器のランダムフォレストを学習させ、予測精度がどれだけ上がるかを測る。">
+          <defs>
+            <marker id="ob-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path class="edge-arrow" d="M0,0 L8,3 L0,6 z"></path>
+            </marker>
+          </defs>
+          <rect class="node" x="10" y="10" width="220" height="62" rx="8"></rect>
+          <text class="node-label" x="120" y="36" text-anchor="middle">オリゴ核酸の HELM 表記</text>
+          <text class="node-label" x="120" y="58" text-anchor="middle">標的 RNA の全長配列</text>
+          <path class="edge" d="M120,72 L120,96" marker-end="url(#ob-arrow)"></path>
+
+          <rect class="node" x="10" y="100" width="220" height="62" rx="8"></rect>
+          <text class="node-label" x="120" y="126" text-anchor="middle">compute_features</text>
+          <text x="120" y="148" text-anchor="middle">LLM が書いたコード</text>
+          <path class="edge" d="M120,162 L120,186" marker-end="url(#ob-arrow)"></path>
+
+          <rect class="node" x="10" y="190" width="220" height="62" rx="8"></rect>
+          <text class="node-label" x="120" y="226" text-anchor="middle">LLM のコードによる特徴量</text>
+
+          <rect x="250" y="190" width="220" height="62" rx="8" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect>
+          <text class="node-label" x="360" y="216" text-anchor="middle">基準手法の特徴量</text>
+          <text x="360" y="238" text-anchor="middle">k-mer ／ one-hot</text>
+          <text class="edge-label" x="360" y="178" text-anchor="middle">標的 RNA の情報は使わない</text>
+
+          <path class="edge" d="M120,252 L120,270 L240,270 L240,290" marker-end="url(#ob-arrow)"></path>
+          <path class="edge" d="M360,252 L360,270 L240,270"></path>
+          <text class="edge-label" x="252" y="285">付け足す</text>
+
+          <rect class="node" x="90" y="294" width="300" height="40" rx="8"></rect>
+          <text class="node-label" x="240" y="319" text-anchor="middle">固定した予測器（ランダムフォレスト）</text>
+          <path class="edge" d="M240,334 L240,354" marker-end="url(#ob-arrow)"></path>
+          <text class="node-label" x="240" y="378" text-anchor="middle">予測精度がどれだけ上がるかを測る</text>
+        </svg>
+        <figcaption class="diagram__caption">LLM の特徴量と基準手法の特徴量が合流する流れ（模式図）。</figcaption>
+      </figure>
+
+      <h3>渡す情報を 2 つに絞る</h3>
+      <p>LLM のコードが使えるのは、次の 2 つだけです。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title">HELM 表記のオリゴ核酸</p>
+          <p>塩基の並びに加え、化学修飾も記した表記です。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">標的の全長配列</p>
+          <p>標的遺伝子の転写産物（transcript）、つまり遺伝子から写し取られた RNA の全長配列。</p>
+        </div>
+      </div>
+      <p>活性の測定値、遺伝子名、実験条件は渡しません。分子が標的のどこに結合するかも、与えられず、言及もされません。ASO 向けの指示文は「相補性で標的に結合する」とは述べますが、結合位置を探すよう促してはいません。</p>
+      <p>コードにも制約があります。使えるのは numpy、pandas、Python の標準ライブラリだけで、長さは 150 行未満です。ネットワークへの接続やファイルの読み書きは禁止されています。</p>
+      <p>さらに LLM は、各特徴量について「何を測るか」「なぜ選んだか」「どれだけ確信があるか（0〜100）」を記録します。たとえば Gemini 3.7 Flash は、ASO の中央にある DNA 部分の長さを、確信度 98 で特徴量に選びました。標的を切断する酵素 RNase H1 が、連続した DNA 部分を必要とするという理由です。</p>
+
+      <h3>評価に使ったデータ</h3>
+      <p>公開データ集 OligoGym から、標的への活性を測っていて、標的遺伝子が記録されている 4 つを選んでいます。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">データセット</th>
+            <th scope="col">種類</th>
+            <th scope="col">使用した測定数</th>
+            <th scope="col">標的遺伝子数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">OpenASO</th>
+            <td>ASO</td>
+            <td>3,912</td>
+            <td>85</td>
+          </tr>
+          <tr>
+            <th scope="row">ASOptimizer</th>
+            <td>ASO</td>
+            <td>30,749</td>
+            <td>18</td>
+          </tr>
+          <tr>
+            <th scope="row">Huesken</th>
+            <td>siRNA</td>
+            <td>2,431</td>
+            <td>30</td>
+          </tr>
+          <tr>
+            <th scope="row">Ichihara</th>
+            <td>siRNA</td>
+            <td>407</td>
+            <td>11</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>指標はピアソン相関係数（PCC）です。予測値と測定値の連動の強さを表し、1 に近いほど予測がよく合っています。データの 20% をランダムにテスト用へ回す操作を 5 回行い、平均を報告しています。</p>
+
+      <h2>結果：何が分かったのか</h2>
+
+      <h3>8 モデルすべてが基準を上回った</h3>
+      <p>主な結果は次のとおりです。括弧内は基準手法からの増分です。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">モデル</th>
+            <th scope="col">OpenASO</th>
+            <th scope="col">ASOptimizer</th>
+            <th scope="col">Huesken</th>
+            <th scope="col">Ichihara</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">基準手法</th>
+            <td>0.332</td>
+            <td>0.644</td>
+            <td>0.590</td>
+            <td>0.440</td>
+          </tr>
+          <tr>
+            <th scope="row">Grok 4.6</th>
+            <td>0.462<br>(+0.130)</td>
+            <td>0.674<br>(+0.030)</td>
+            <td>0.659<br>(+0.069)</td>
+            <td>0.613<br>(+0.173)</td>
+          </tr>
+          <tr>
+            <th scope="row">Kimi K3</th>
+            <td>0.479<br>(+0.147)</td>
+            <td class="is-best">0.675<br>(+0.031)</td>
+            <td>0.640<br>(+0.050)</td>
+            <td>0.620<br>(+0.181)</td>
+          </tr>
+          <tr>
+            <th scope="row">Claude Opus 5</th>
+            <td>0.497<br>(+0.164)</td>
+            <td>0.674<br>(+0.030)</td>
+            <td>0.675<br>(+0.085)</td>
+            <td>0.590<br>(+0.150)</td>
+          </tr>
+          <tr>
+            <th scope="row">Gemini 3.7 Flash</th>
+            <td>0.515<br>(+0.182)</td>
+            <td>0.673<br>(+0.029)</td>
+            <td>0.654<br>(+0.065)</td>
+            <td>0.598<br>(+0.158)</td>
+          </tr>
+          <tr>
+            <th scope="row">Muse Spark 1.2</th>
+            <td>0.521<br>(+0.189)</td>
+            <td>0.669<br>(+0.025)</td>
+            <td>0.623<br>(+0.033)</td>
+            <td>0.640<br>(+0.201)</td>
+          </tr>
+          <tr>
+            <th scope="row">Qwen3.8 Max</th>
+            <td>0.528<br>(+0.196)</td>
+            <td>0.674<br>(+0.030)</td>
+            <td>0.649<br>(+0.059)</td>
+            <td>0.638<br>(+0.199)</td>
+          </tr>
+          <tr>
+            <th scope="row">GLM-5.3</th>
+            <td>0.541<br>(+0.209)</td>
+            <td>0.670<br>(+0.026)</td>
+            <td>0.658<br>(+0.068)</td>
+            <td>0.629<br>(+0.189)</td>
+          </tr>
+          <tr>
+            <th scope="row">GPT 5.6 Sol</th>
+            <td class="is-best">0.620<br>(+0.288)</td>
+            <td>0.673<br>(+0.029)</td>
+            <td class="is-best">0.679<br>(+0.090)</td>
+            <td class="is-best">0.662<br>(+0.222)</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>GPT 5.6 Sol が 4 つ中 3 つで首位でした。残る ASOptimizer では Kimi K3 が首位ですが、モデル間の差はごくわずかです。なお、9 番目の Claude Fable 5 も ASO で試されましたが、解析可能な関数を返さず、報告の対象外となりました。</p>
+      <div class="callout callout--note">
+        <div class="callout__body">
+          <p>PCC の値はデータセットをまたいで比べられません。比べられるのは、同じデータセット内の増分だけです。</p>
+        </div>
+      </div>
+
+      <h3>指示されなくても「結合位置を探す」発想に至った</h3>
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">31 / 32</p>
+          <p class="stat__label">逆相補配列を標的 RNA の中から探したコード</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">16 / 16</p>
+          <p class="stat__label">siRNA で 2 本の鎖を区別し、ガイド鎖を選び出したコード</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">7 / 8</p>
+          <p class="stat__label">ASO で化学修飾の情報も使ったモデル</p>
+        </div>
+      </div>
+      <p>著者が中心的な発見と位置づけるのは、LLM が書いたコードの中身です。8 モデル × 4 データセットの 32 個のコードのうち 31 個が、分子と対になる配列（逆相補配列）を標的 RNA の中から探していました。結合位置を特定してから、その周辺の情報を取り出すという発想です。</p>
+      <p>siRNA では、16 個のコードすべてが 2 本の鎖を区別し、ガイド鎖を選び出しました。指示文は、2 本の鎖の役割が違うことに触れていません。ただし、HELM 表記には鎖の種類を示す注釈があり、多くのコードはこれを読み取っていました。</p>
+      <p>ASO では、8 モデル中 7 モデルが化学修飾の情報も使いました。中央の部分とその両端で構造が異なる「ギャップマー（gapmer）」という設計を、長さなどの数値に置き換えています。</p>
+
+      <h3>特徴量は多いほどよいとは限らない</h3>
+      <p>GPT 5.6 Sol は特徴量の数も最多で、OpenASO では 506 個を作りました。一方、同じ OpenASO で 2 位の GLM-5.3 が作ったのは、わずか 4 個です。</p>
+      <div class="stat-grid">
+        <div class="stat">
+          <p class="stat__value">506 個</p>
+          <p class="stat__label">GPT 5.6 Sol の特徴量（OpenASO で首位、PCC 0.620）</p>
+        </div>
+        <div class="stat">
+          <p class="stat__value">4 個</p>
+          <p class="stat__label">GLM-5.3 の特徴量（OpenASO で 2 位、PCC 0.541）</p>
+        </div>
+      </div>
+      <p>ただし、この 4 個は汎用的なものでした。うち 2 個は同じ遺伝子を狙う分子ならすべて同じ値になり、標的上の位置の情報を使うものはありません。この例からは、高い成績が結合の仕組みを深く捉えた結果とは限らないことがうかがえます。</p>
+
+      <h3>改善幅はデータセットに強く左右される</h3>
+      <p>ASOptimizer での増分は、どのモデルでも +0.03 前後にとどまりました。著者は、基準手法がすでに化学修飾の情報を含むため、改善の余地が小さくなったと解釈しています。</p>
+      <p>siRNA では、平均の増分が Ichihara で +0.184、Huesken で +0.065 と、約 3 倍の差がありました。Ichihara は 4 つの中で最も小さいデータセットです。著者はこれを、事前知識がデータの不足を補う場合に予想される結果だとしています。</p>
+
+      <h3>強い予測器を使うと差は縮んだ</h3>
+      <p>siRNA のデータでは、OligoGym で最もよい予測器はランダムフォレストではなく、畳み込みニューラルネットワーク（convolutional neural network、CNN）です。CNN は、近くの並びのパターンを捉えるニューラルネットワークです。そこで著者は、CNN を使った検証も行いました。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">データセット</th>
+            <th scope="col">平均増分（ランダムフォレスト）</th>
+            <th scope="col">平均増分（CNN）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Huesken</th>
+            <td>+0.065</td>
+            <td>+0.012</td>
+          </tr>
+          <tr>
+            <th scope="row">Ichihara</th>
+            <td>+0.184</td>
+            <td>+0.050</td>
+          </tr>
+        </tbody>
+      </table>
+      <figure class="diagram">
+        <svg viewBox="0 0 480 236" width="480" role="img" aria-label="基準手法からの平均増分を予測器ごとに比べた棒グラフ。Huesken はランダムフォレストで +0.065、CNN で +0.012。Ichihara はランダムフォレストで +0.184、CNN で +0.050。">
+          <text class="node-label" x="10" y="22">Huesken</text>
+          <text x="10" y="50">ランダムフォレスト</text>
+          <rect x="150" y="36" width="91" height="20" rx="3" fill="var(--color-accent)"></rect>
+          <text class="node-label" x="249" y="51">+0.065</text>
+          <text x="10" y="80">CNN</text>
+          <rect x="150" y="66" width="16.8" height="20" rx="3" fill="var(--color-accent-2)"></rect>
+          <text class="node-label" x="175" y="81">+0.012</text>
+
+          <text class="node-label" x="10" y="136">Ichihara</text>
+          <text x="10" y="164">ランダムフォレスト</text>
+          <rect x="150" y="150" width="257.6" height="20" rx="3" fill="var(--color-accent)"></rect>
+          <text class="node-label" x="416" y="165">+0.184</text>
+          <text x="10" y="194">CNN</text>
+          <rect x="150" y="180" width="70" height="20" rx="3" fill="var(--color-accent-2)"></rect>
+          <text class="node-label" x="228" y="195">+0.050</text>
+          <path d="M150,30 L150,92 M150,144 L150,206" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></path>
+        </svg>
+        <figcaption class="diagram__caption">siRNA の 2 データセットでの、基準手法からの平均増分（PCC）。</figcaption>
+      </figure>
+      <p>増分は大きく縮み、16 個の結果のうち 3 個は基準手法をわずかに下回りました。両方のデータセットで大きく改善したのは GPT 5.6 Sol だけです。この検証では特徴量も新しく作り直しているため、縮小のすべてを予測器の違いによるものとは言えません。</p>
+
+      <h2>意義と限界</h2>
+      <p>この研究は、LLM が少ない情報から、生物学的に意味のある手がかりをコードとして組み立てられることを示しました。著者によれば、モデル間の違いは結合位置を探す発想に至るかどうかではなく、それをどこまで展開するかにあります。選んだ理由が記録に残るため、発見された特徴を人が点検できる点も利点とされています。</p>
+      <p>一方、結果を読むうえで重要な限界があります。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title">同じ遺伝子が学習とテストの両方に現れる</p>
+          <p>転写産物の長さのように、同じ遺伝子なら一定の特徴量があると、予測を遺伝子ごとの平均値へ近づけられます。分子どうしの優劣を見分けなくても、成績が上がりうるのです。全モデルがこの種の特徴量を作っていました。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">未知の遺伝子での性能は未報告</p>
+          <p>遺伝子を重複させない分割は実装済みですが、結果は示されていません。著者は、この比較を次の版で最初に行う実験としています。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">siRNA の主結果は最良の予測器に対するものではない</p>
+          <p>公表済みの最高水準を明確に改善したのは 1 モデルだけだと、著者自身が述べています。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">コードの生成は各条件で 1 回だけ</p>
+          <p>同じモデルに繰り返し書かせたときのばらつきは、この結果からは分かりません。</p>
+        </div>
+      </div>
+      <p>今後は、ランダムな分割と遺伝子を重複させない分割の並行評価、データセットの拡充と標準化、文献を参照できるツールを LLM に使わせた評価が予定されています。</p>
+
+      <h2>まとめ</h2>
+      <p>OligoBench は、LLM に活性を予測させるのではなく、予測に役立つ特徴量を考えさせるベンチマークです。8 モデルすべてが基準手法を上回り、32 個のコードのうち 31 個が、明示的に促されなくても結合位置を探していました。ただし、未知の遺伝子にも通用するかは未報告です。また、siRNA の 2 データセットでは、より強い予測器を使うと平均の改善幅が縮みました。</p>
+
+    </div>
+
+    <section class="glossary">
+      <h2 class="glossary__title">用語集</h2>
+      <dl>
+        <dt>オリゴ核酸（oligonucleotide）</dt>
+        <dd>短い核酸分子。本論文では RNA を標的とする ASO と siRNA を扱う。</dd>
+
+        <dt>ASO（antisense oligonucleotide）</dt>
+        <dd>相補的な RNA に結合し、遺伝子の発現などを変える短い合成核酸。</dd>
+
+        <dt>siRNA（small interfering RNA）</dt>
+        <dd>短い二本鎖 RNA。ガイド鎖が標的の RNA と対を作り、その働きを抑える。</dd>
+
+        <dt>転写産物（transcript）</dt>
+        <dd>遺伝子から写し取られた RNA。本論文では参照用の全長配列を使う。</dd>
+
+        <dt>HELM 表記</dt>
+        <dd>核酸の糖・塩基・結合を残基ごとに記す表記。化学修飾も表せる。</dd>
+
+        <dt>特徴量（feature）</dt>
+        <dd>予測モデルに入力する数値。本論文では LLM が書いたコードが計算する。</dd>
+
+        <dt>逆相補配列（reverse complement）</dt>
+        <dd>ある配列と対を作る相手側の配列。結合位置を探す手がかりになる。</dd>
+
+        <dt>ギャップマー（gapmer）</dt>
+        <dd>中央の DNA 部分（ギャップ）を、両端の部分（ウィング）で挟んだ ASO の構造。</dd>
+
+        <dt>ピアソン相関係数（PCC）</dt>
+        <dd>予測値と測定値の連動の強さを表す指標。1 に近いほどよく合う。</dd>
+
+        <dt>ランダムフォレスト（random forest）</dt>
+        <dd>多数の決定木を組み合わせる予測手法。本論文の主結果で使う。</dd>
+
+        <dt>CNN（畳み込みニューラルネットワーク）</dt>
+        <dd>近くの並びのパターンを捉えるニューラルネットワーク。siRNA の追加検証で使う。</dd>
+      </dl>
+    </section>
+
+    <section class="paper-link">
+      <p class="paper-link__label">原論文</p>
+      <p class="paper-link__title">OligoBench: Benchmarking Foundation Models for Biological Feature Discovery in Oligonucleotide Design</p>
+      <p><a href="https://arxiv.org/abs/2612.36282" target="_blank" rel="noopener noreferrer">arXiv:2612.36282 を読む（arxiv.org）</a></p>
+    </section>
+
+    <nav class="article__nav">
+      <a href="../index.html">← 記事一覧へ戻る</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p>paper-lens — arXiv 論文の日本語解説</p>
+    </div>
+  </footer>
+</body>
+</html>
