@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>同じ速さで沈む粒子を遠心機でどう分けるか — ブラウン運動を利用する 2 つの流路をシミュレーションで検証 — paper-lens</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <p class="site-header__title"><a href="../index.html">paper-lens</a></p>
+    </div>
+  </header>
+
+  <main class="article">
+    <figure class="article__cover">
+      <img src="../assets/2026-10-16-2610.23244-centrifugal-separation-equal-sedimentation-velocities-cover.png"
+           alt="「同じ速さで沈む粒子を遠心機でどう分けるか」を 3 つの区画で示すインフォグラフィック。1「課題」は、直径 100 nm・密度 1050 kg/m³ の粒子 A と、直径 200 nm・密度 1012.5 kg/m³ の粒子 B の沈降速度がどちらも 10.896 µm/s で、沈む速さが同じだと分離が難しいことを示す。2「手法」は、粒径が違えばブラウン運動の効き方が異なることを流路で引き出す 2 つの方法を示し、ラチェット法は障害物を並べて到着した横位置を見る方法、波状流路法は壁が波打つ流路で到着時間の差を見る方法である。3「結果」は、分離度 Rs の棒グラフで、波状流路法（到着時間）が 1.26 と基準の 1 を超えて平均 91.9 秒ずれて到着し、ラチェット法は到着時間 0.33、横位置 0.30、直線流路（到着時間）は 0.01 であることを示す。下部に、結果はすべてシミュレーションによるもので、実粒子での検証は今後の課題と注記する。">
+    </figure>
+
+    <h1 class="article__title">同じ速さで沈む粒子を遠心機でどう分けるか — ブラウン運動を利用する 2 つの流路をシミュレーションで検証</h1>
+    <div class="article__meta">
+      <span>公開日：2026-10-16</span>
+      <span>arXiv：2610.23244</span>
+      <span>カテゴリ：cond-mat.soft, physics.comp-ph</span>
+      <span>著者：Yurika Miyake, Natsuki Asami, Ken-ichi Amano</span>
+    </div>
+
+    <div class="article__body">
+      <h2>この論文のひとことまとめ</h2>
+      <p>遠心機は、粒子が沈む速さの違いを使って粒子を分けます。そのため、大きさも密度も違うのに沈む速さが同じ粒子は、うまく分けられません。この論文は、粒子の不規則な揺れ（ブラウン運動）を利用してこうした粒子を分ける 2 つの方法を提案し、2 次元のシミュレーションで評価しました。壁が波打つ流路を使う方法では、沈む速さが同じ粒子を到着時間の差で分けられました。障害物を並べる方法では平均の到着位置と到着時間に差が出たものの、十分に分離したとみなす基準には届いていません。</p>
+
+      <h2>なぜこの研究が重要か</h2>
+      <p>ナノメートル級の粒子を種類ごとに分ける作業では、分け方が粒子を傷めないことも大切です。論文が繊細な粒子の例に挙げるのは、薬を体内の狙った場所へ届けるための DDS（ドラッグデリバリーシステム）ナノ粒子や、細胞が放出する小さな袋状の粒子であるエクソソーム（exosome）です。</p>
+      <p>分離性能の高い既存の方法には、高濃度の溶質を溶かした液が必要です。その高い浸透圧によって、粒子が縮んだり、破れたり、膨らんだりするおそれがあります。高濃度の液を使わずに細かく分けられれば、粒子の性質を保ったまま回収できると期待されます。</p>
+
+      <h2>背景：何が問題だったのか</h2>
+      <p>遠心機の中の粒子は、遠心力と液体の抵抗が釣り合った一定の速さで沈みます。これを沈降速度（sedimentation velocity）と呼びます。沈降速度は、粒径の 2 乗と、粒子と液体の密度差に比例します。</p>
+      <p>このため、「小さくて密度の高い粒子」と「大きくて密度の低い粒子」の沈降速度が一致することがあります。こうなると、沈む速さの差に頼る通常の遠心沈降では分離が難しくなります。</p>
+      <p>既存の選択肢には、次のような限界がありました。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title">密度勾配遠心（density gradient centrifugation）</p>
+          <p>液に密度の勾配をつけ、粒子の密度の違いで分ける方法です。分離性能は高いものの、前述の浸透圧の問題があります。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">周期的に並べた障害物の間に粒子を通す方法</p>
+          <p>先行研究の対象は、ブラウン運動を無視できる比較的大きな粒子で、粒径の違いによる分離でした。</p>
+        </div>
+      </div>
+      <p>著者らの知る限り、密度が異なり沈降速度が同じ粒子を、遠心力のもとで今回のような構造を使って分ける研究はありませんでした。</p>
+
+      <h2>提案手法：何をしたのか</h2>
+
+      <h3>手がかりは「流される強さ」と「揺れる強さ」の比</h3>
+      <p>液体中の小さな粒子は、周囲の分子に絶えず衝突され、不規則に動きます。これがブラウン運動（Brownian motion）で、粒子が小さいほど目立ちます。遠心機の中の粒子は、遠心力で一方向に進みながら、同時に揺れ動いているわけです。</p>
+      <p>この 2 つの動きの比を表すのがペクレ数（Péclet number）です。値が大きいほど、揺れよりも遠心力による移動が優勢です。密度は主に沈む速さだけに影響しますが、粒径は沈む速さと揺れの両方に影響します。つまり、<strong>沈降速度が同じでも、粒径が違えばペクレ数は異なります</strong>。著者らはこの違いに着目しました。</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 360 214" width="440" role="img" aria-label="ペクレ数の考え方の模式図。密度は主に沈む速さに影響し、粒径は沈む速さと揺れの両方に影響する。遠心力による移動と揺れの比がペクレ数である。">
+          <defs>
+            <marker id="pe-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path class="edge-arrow" d="M0,0 L8,3 L0,6 z"></path>
+            </marker>
+          </defs>
+          <rect class="node" x="20" y="10" width="130" height="44" rx="8"></rect><text class="node-label" x="85" y="37" text-anchor="middle">密度</text>
+          <rect class="node" x="210" y="10" width="130" height="44" rx="8"></rect><text class="node-label" x="275" y="37" text-anchor="middle">粒径</text>
+          <rect class="node" x="20" y="96" width="130" height="44" rx="8"></rect><text class="node-label" x="85" y="123" text-anchor="middle">沈む速さ</text>
+          <rect class="node" x="210" y="96" width="130" height="44" rx="8"></rect><text class="node-label" x="275" y="123" text-anchor="middle">揺れ</text>
+          <path class="edge" d="M85,54 L85,94" marker-end="url(#pe-arrow)"></path>
+          <path class="edge" d="M240,54 L140,94" marker-end="url(#pe-arrow)"></path>
+          <path class="edge" d="M275,54 L275,94" marker-end="url(#pe-arrow)"></path>
+          <path class="edge" d="M85,140 L85,156 L275,156 L275,140 M180,156 L180,174" marker-end="url(#pe-arrow)"></path>
+          <text class="node-label" x="180" y="194" text-anchor="middle">2 つの動きの比 = ペクレ数</text>
+        </svg>
+        <figcaption class="diagram__caption">密度は主に沈む速さだけに、粒径は沈む速さと揺れの両方に影響する（模式図）。</figcaption>
+      </figure>
+
+      <h3>方法 1：遠心ブラウニアンラチェット法</h3>
+      <p>ブラウニアンラチェット（Brownian ratchet）とは、不規則な揺れと左右非対称な構造を組み合わせて、一方向への移動を生み出す仕組みです。外から力を加えない釣り合いの状態（熱平衡）では、揺れは全体として打ち消し合い、一方向への移動は起きません。そのため、外からの駆動が必要です。ここでは遠心力がその役割を担います。</p>
+      <p>具体的には、遠心管の中に平行四辺形の小さな障害物を千鳥状に並べ、上端の左側から粒子を入れます。粒子は沈みながら障害物に当たり、横方向の動きが片側に偏ります。ペクレ数が大きい粒子ほどこの偏りが強く、到着する横位置に差が出るという考え方です。計算した領域は幅 1 mm で、到着面までの深さも 1 mm です。</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 360 284" width="440" role="img" aria-label="遠心ブラウニアンラチェット法の模式図。平行四辺形の障害物が千鳥状に並ぶ領域の上端左側から粒子 A と B を入れる。粒子は沈みながら横方向の動きが片側に偏り、粒子 B のほうが到着する横位置の偏りが大きい。">
+          <defs>
+            <marker id="ra-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path class="edge-arrow" d="M0,0 L8,3 L0,6 z"></path>
+            </marker>
+          </defs>
+          <path class="edge" d="M64,30 L64,246 L296,246 L296,30"></path>
+          <path d="M84,62 l16,9 l0,9 l-16,-9 z M128,62 l16,9 l0,9 l-16,-9 z M172,62 l16,9 l0,9 l-16,-9 z M216,62 l16,9 l0,9 l-16,-9 z M260,62 l16,9 l0,9 l-16,-9 z M106,94 l16,9 l0,9 l-16,-9 z M150,94 l16,9 l0,9 l-16,-9 z M194,94 l16,9 l0,9 l-16,-9 z M238,94 l16,9 l0,9 l-16,-9 z M84,126 l16,9 l0,9 l-16,-9 z M128,126 l16,9 l0,9 l-16,-9 z M172,126 l16,9 l0,9 l-16,-9 z M216,126 l16,9 l0,9 l-16,-9 z M260,126 l16,9 l0,9 l-16,-9 z M106,158 l16,9 l0,9 l-16,-9 z M150,158 l16,9 l0,9 l-16,-9 z M194,158 l16,9 l0,9 l-16,-9 z M238,158 l16,9 l0,9 l-16,-9 z M84,190 l16,9 l0,9 l-16,-9 z M128,190 l16,9 l0,9 l-16,-9 z M172,190 l16,9 l0,9 l-16,-9 z M216,190 l16,9 l0,9 l-16,-9 z M260,190 l16,9 l0,9 l-16,-9 z" fill="var(--color-text-muted)"></path>
+          <text x="64" y="18">上端の左側から入れる</text>
+          <circle cx="74" cy="42" r="5" fill="var(--color-accent-2)"></circle>
+          <circle cx="94" cy="42" r="10" fill="var(--color-accent)"></circle>
+          <path class="edge" d="M32,60 L32,210" marker-end="url(#ra-arrow)"></path>
+          <text x="32" y="48" text-anchor="middle">遠心力</text>
+          <circle cx="157" cy="232" r="5" fill="var(--color-accent-2)"></circle><text class="node-label" x="166" y="237">A</text>
+          <circle cx="192" cy="232" r="10" fill="var(--color-accent)"></circle><text class="node-label" x="206" y="237">B</text>
+          <text x="180" y="268" text-anchor="middle">到着した横位置を比べる</text>
+        </svg>
+        <figcaption class="diagram__caption">障害物に当たりながら沈むうちに、横方向の動きが片側に偏る（模式図。寸法や障害物の数は実際と異なる）。</figcaption>
+      </figure>
+
+      <h3>方法 2：遠心波状流路法</h3>
+      <p>もう 1 つは、左右の壁が波打ち、幅が広い所と狭い所を周期的に繰り返す流路を使う方法です。幅は最大 70 µm、最小 10 µm で、到着面までの深さは 10 mm です。粒子は到着時間の差で分けます。</p>
+      <p>狭い部分では粒子が取り得る空間が減るため、通り抜けにくくなります。この通りにくさをエントロピー障壁（entropic barrier）と呼びます。</p>
+      <p>この障壁の影響の受け方は、遠心力による移動とブラウン運動の兼ね合い、つまりペクレ数によって変わります。そのため、沈降速度が同じ粒子でも狭い部分の通り抜け方に差が生じ、到着時間がずれると考えられます。比較のため、幅が一定の直線流路でも計算しています。</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 360 256" width="440" role="img" aria-label="直線流路と波状流路の模式図。直線流路は幅が一定で、粒子 A と B がほぼ同時に着く。波状流路は幅が最大 70 µm、最小 10 µm の範囲で周期的に変わり、狭い所が通り抜けにくいため、粒子 B が先に、粒子 A が遅れて着く。">
+          <text class="node-label" x="80" y="20" text-anchor="middle">直線流路</text>
+          <text class="node-label" x="250" y="20" text-anchor="middle">波状流路</text>
+          <path class="edge" d="M45,40 L45,220 M115,40 L115,220"></path>
+          <path class="edge" d="M215.0,40 L215.6,43 L217.4,46 L220.2,49 L223.6,52 L227.5,55 L231.4,58 L234.8,61 L237.6,64 L239.4,67 L240.0,70 L239.4,73 L237.6,76 L234.8,79 L231.4,82 L227.5,85 L223.6,88 L220.2,91 L217.4,94 L215.6,97 L215.0,100 L215.6,103 L217.4,106 L220.2,109 L223.6,112 L227.5,115 L231.4,118 L234.8,121 L237.6,124 L239.4,127 L240.0,130 L239.4,133 L237.6,136 L234.8,139 L231.4,142 L227.5,145 L223.6,148 L220.2,151 L217.4,154 L215.6,157 L215.0,160 L215.6,163 L217.4,166 L220.2,169 L223.6,172 L227.5,175 L231.4,178 L234.8,181 L237.6,184 L239.4,187 L240.0,190 L239.4,193 L237.6,196 L234.8,199 L231.4,202 L227.5,205 L223.6,208 L220.2,211 L217.4,214 L215.6,217 L215.0,220 M285.0,40 L284.4,43 L282.6,46 L279.8,49 L276.4,52 L272.5,55 L268.6,58 L265.2,61 L262.4,64 L260.6,67 L260.0,70 L260.6,73 L262.4,76 L265.2,79 L268.6,82 L272.5,85 L276.4,88 L279.8,91 L282.6,94 L284.4,97 L285.0,100 L284.4,103 L282.6,106 L279.8,109 L276.4,112 L272.5,115 L268.6,118 L265.2,121 L262.4,124 L260.6,127 L260.0,130 L260.6,133 L262.4,136 L265.2,139 L268.6,142 L272.5,145 L276.4,148 L279.8,151 L282.6,154 L284.4,157 L285.0,160 L284.4,163 L282.6,166 L279.8,169 L276.4,172 L272.5,175 L268.6,178 L265.2,181 L262.4,184 L260.6,187 L260.0,190 L260.6,193 L262.4,196 L265.2,199 L268.6,202 L272.5,205 L276.4,208 L279.8,211 L282.6,214 L284.4,217 L285.0,220"></path>
+          <circle cx="65" cy="208" r="3" fill="var(--color-accent-2)"></circle>
+          <circle cx="95" cy="208" r="6" fill="var(--color-accent)"></circle>
+          <text class="node-label" x="65" y="192" text-anchor="middle">A</text><text class="node-label" x="95" y="192" text-anchor="middle">B</text>
+          <circle cx="250" cy="160" r="3" fill="var(--color-accent-2)"></circle>
+          <text class="node-label" x="261" y="165">A</text>
+          <circle cx="250" cy="216" r="6" fill="var(--color-accent)"></circle>
+          <text class="node-label" x="292" y="221">B</text>
+          <text x="292" y="105">広い所</text><text x="292" y="122">70 µm</text>
+          <text x="208" y="65" text-anchor="end">狭い所</text><text x="208" y="82" text-anchor="end">10 µm</text>
+          <text x="80" y="248" text-anchor="middle">ほぼ同時に着く</text>
+          <text x="250" y="248" text-anchor="middle">到着時間がずれる</text>
+        </svg>
+        <figcaption class="diagram__caption">幅が一定の直線流路と、幅が周期的に変わる波状流路（模式図。流路の長さや幅の比率、流路に対する粒子の大きさは実際と異なる）。</figcaption>
+      </figure>
+
+      <h3>シミュレーションの条件</h3>
+      <p>計算では、直径 100 nm または 200 nm の球形粒子を 2 種類、各 2000 個ずつ動かしました。粒子どうしの相互作用は考慮していません。</p>
+      <div class="callout">
+        <div class="callout__body">
+          <p>分離の良し悪しは、分離度（separation resolution、Rs）で評価します。2 種類の粒子の平均の差を、それぞれの分布の広がりで割った値です。論文では、Rs が 1 を超えれば十分に分離したとみなします。</p>
+        </div>
+      </div>
+
+      <h2>結果：何が分かったのか</h2>
+
+      <h3>沈降速度が同じ粒子の場合</h3>
+      <p>この論文の中心となる比較です。直径 100 nm・密度 1050 kg/m³ の粒子 A と、直径 200 nm・密度 1012.5 kg/m³ の粒子 B を、重力の 4 万倍の遠心加速度で沈めます。沈降速度はどちらも 10.896 µm/s ですが、ペクレ数は粒径の大きい粒子 B のほうが大きくなります。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">項目</th>
+            <th scope="col">粒子 A</th>
+            <th scope="col">粒子 B</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">直径</th>
+            <td>100 nm</td>
+            <td>200 nm</td>
+          </tr>
+          <tr>
+            <th scope="row">密度</th>
+            <td>1050 kg/m³</td>
+            <td>1012.5 kg/m³</td>
+          </tr>
+          <tr>
+            <th scope="row">沈降速度</th>
+            <td>10.896 µm/s</td>
+            <td>10.896 µm/s</td>
+          </tr>
+          <tr>
+            <th scope="row">ペクレ数</th>
+            <td>小さい</td>
+            <td>大きい</td>
+          </tr>
+        </tbody>
+      </table>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">方法</th>
+            <th scope="col">見る値</th>
+            <th scope="col">粒子 A の平均</th>
+            <th scope="col">粒子 B の平均</th>
+            <th scope="col">Rs</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">ラチェット法</th>
+            <td>到着した横位置</td>
+            <td>400.3 µm</td>
+            <td>476.6 µm</td>
+            <td>0.30</td>
+          </tr>
+          <tr>
+            <th scope="row">ラチェット法</th>
+            <td>到着時間</td>
+            <td>144.4 秒</td>
+            <td>156.8 秒</td>
+            <td>0.33</td>
+          </tr>
+          <tr>
+            <th scope="row">直線流路</th>
+            <td>到着時間</td>
+            <td>917.4 秒</td>
+            <td>917.2 秒</td>
+            <td>0.01</td>
+          </tr>
+          <tr>
+            <th scope="row">波状流路法</th>
+            <td>到着時間</td>
+            <td>1078.3 秒</td>
+            <td>986.4 秒</td>
+            <td class="is-best">1.26</td>
+          </tr>
+        </tbody>
+      </table>
+      <figure class="diagram">
+        <svg viewBox="0 0 360 230" width="440" role="img" aria-label="沈降速度が同じ粒子 A と B の分離度 Rs の棒グラフ。波状流路法の到着時間は 1.26 で基準の 1 を超える。ラチェット法の到着時間は 0.33、ラチェット法の横位置は 0.30、直線流路の到着時間は 0.01 で、いずれも基準に届かない。">
+          <text x="10" y="42">波状流路法（到着時間）</text>
+          <rect x="10" y="48" width="277.2" height="20" fill="var(--color-accent)"></rect>
+          <text class="node-label" x="295.2" y="63">1.26</text>
+          <text x="10" y="92">ラチェット法（到着時間）</text>
+          <rect x="10" y="98" width="72.6" height="20" fill="var(--color-text-muted)"></rect>
+          <text class="node-label" x="90.6" y="113">0.33</text>
+          <text x="10" y="142">ラチェット法（横位置）</text>
+          <rect x="10" y="148" width="66.0" height="20" fill="var(--color-text-muted)"></rect>
+          <text class="node-label" x="84.0" y="163">0.30</text>
+          <text x="10" y="192">直線流路（到着時間）</text>
+          <rect x="10" y="198" width="2.2" height="20" fill="var(--color-text-muted)"></rect>
+          <text class="node-label" x="20.2" y="213">0.01</text>
+          <path class="edge" stroke-dasharray="5 4" d="M230,24 L230,224"></path>
+          <text x="230" y="16" text-anchor="middle">基準 1</text>
+        </svg>
+        <figcaption class="diagram__caption">沈降速度が同じ粒子 A・B の分離度 Rs。破線は十分に分離したとみなす基準。</figcaption>
+      </figure>
+      <p>直線流路ではほぼ同時に着く 2 種類の粒子が、波状流路では平均 91.9 秒ずれて到着し、Rs は基準の 1 を超えました。</p>
+      <div class="stat-grid">
+        <div class="stat">
+          <span class="stat__value">1.26</span>
+          <span class="stat__label">波状流路法の分離度 Rs（基準は 1）</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value">91.9 秒</span>
+          <span class="stat__label">波状流路での平均到着時間の差</span>
+        </div>
+      </div>
+      <p>ラチェット法では、障害物がない場合には見られなかった明確な差が、平均の位置と時間に現れました。ただし Rs はどちらも 1 を下回り、著者らも完全に分離したとはみなせないと述べています。実際の遠心管は数 cm あり、1 mm の計算領域より長いため、著者らは分離の改善を期待しています。これは計算で確かめた結果ではありません。</p>
+
+      <h3>沈降速度が違う粒子の場合</h3>
+      <p>沈降速度が異なる条件では、ラチェット法の到着時間の Rs は 2.70〜4.41 で、いずれも基準を超えました。横位置の Rs は最大でも 0.65 でした。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">方法</th>
+            <th scope="col">見る値</th>
+            <th scope="col">Rs</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">ラチェット法</th>
+            <td>到着時間</td>
+            <td>2.70〜4.41</td>
+          </tr>
+          <tr>
+            <th scope="row">ラチェット法</th>
+            <td>到着した横位置</td>
+            <td>最大 0.65</td>
+          </tr>
+          <tr>
+            <th scope="row">波状流路法</th>
+            <td>到着時間</td>
+            <td>8.05〜9.02</td>
+          </tr>
+          <tr>
+            <th scope="row">直線流路</th>
+            <td>到着時間</td>
+            <td class="is-best">19.31〜24.65</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>波状流路法の Rs も 8.05〜9.02 と高い値です。ただし、<strong>同じ条件の直線流路は 19.31〜24.65 とさらに高い値でした</strong>。波状流路は平均到着時間の差を広げますが、直線流路のほうが到着時間のばらつきを抑えられるためです。波状流路の利点がはっきり出るのは、沈降速度がそろっていて直線流路では分けられない場合だといえます。</p>
+
+      <h3>ペクレ数が同じ粒子の場合</h3>
+      <p>ペクレ数が等しく沈降速度が異なる粒子では、ラチェット法の横位置の Rs は 0.055 にとどまりました。横方向の分離が主にペクレ数の差から生じるという考えに沿う結果です。一方、到着時間では Rs が 2.70 となり、分離できました。</p>
+      <div class="stat-grid">
+        <div class="stat">
+          <span class="stat__value">0.055</span>
+          <span class="stat__label">ラチェット法の横位置の Rs</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value">2.70</span>
+          <span class="stat__label">ラチェット法の到着時間の Rs</span>
+        </div>
+      </div>
+
+      <h3>流路の幅を広げた場合</h3>
+      <p>沈降速度が同じ粒子について、波状流路の最大幅を 70 µm から 90 µm に広げた計算もあります。平均到着時間の差は 91.9 秒から 115.7 秒に拡大しましたが、Rs は 1.25 で、ほぼ変わりませんでした。</p>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">波状流路の最大幅</th>
+            <th scope="col">平均到着時間の差</th>
+            <th scope="col">Rs</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">70 µm</th>
+            <td>91.9 秒</td>
+            <td>1.26</td>
+          </tr>
+          <tr>
+            <th scope="row">90 µm</th>
+            <td>115.7 秒</td>
+            <td>1.25</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>意義と限界</h2>
+      <p>著者らが想定する使い方は 2 段階です。</p>
+      <ol class="timeline">
+        <li class="timeline__step">
+          <p class="timeline__step-title">1. 通常の遠心</p>
+          <p>沈降速度ごとに粒子を集めます。</p>
+        </li>
+        <li class="timeline__step">
+          <p class="timeline__step-title">2. 提案法</p>
+          <p>同じ沈降速度の粒子をさらに分けます。</p>
+        </li>
+      </ol>
+      <p>高濃度の液が不要なため、浸透圧による負担を避けられると期待されます。専用の遠心管とホルダーに構造を組み込めば、既存の遠心機で使える可能性もあります。</p>
+      <p>2 つの方法には、それぞれ次の特徴があるとされています。</p>
+      <div class="card-grid">
+        <div class="card">
+          <p class="card__title">ラチェット法</p>
+          <p>横位置で分けるため、厳密な時間管理が要りません。</p>
+        </div>
+        <div class="card">
+          <p class="card__title">波状流路法</p>
+          <p>管の深さと遠心加速度が同程度なら、沈降速度が比較的高い粒子をより速く回収できます。</p>
+        </div>
+      </div>
+      <p>一方で、結果を読むうえで注意すべき限界があります。</p>
+      <ul>
+        <li><strong>実験は行われていません。</strong> 結果はすべてシミュレーションによるもので、DDS ナノ粒子やエクソソームなどの実粒子での検証は今後の課題です。</li>
+        <li><strong>計算は簡略化されています。</strong> 2 次元で、粒径は種類ごとに均一、遠心力の強さは一様とし、液体の流れを介した粒子どうしや壁との相互作用も無視しています。著者らは定性的な仕組みは変わらないと見込んでいますが、実際の装置の性能を定量的に予測するには、これらを含む 3 次元の計算が必要だとしています。</li>
+        <li><strong>ラチェット法は、沈降速度が同じ粒子の分離で基準に達していません。</strong> より長い遠心管で分離できるという見通しは、現時点では期待の段階です。</li>
+      </ul>
+
+      <h2>まとめ</h2>
+      <p>沈降速度が同じ粒子でも、粒径が違えばブラウン運動の効き方が異なります。この論文は、その違いを流路の形で引き出す 2 つの遠心分離法を提案しました。シミュレーションでは、波状流路法が Rs = 1.26 で分離基準を超え、ラチェット法は差を生んだものの基準には届きませんでした。実際の粒子で同じように働くかどうかは、今後の実験で確かめる必要があります。</p>
+    </div>
+
+    <section class="glossary">
+      <h2 class="glossary__title">用語集</h2>
+      <dl>
+        <dt>沈降速度（sedimentation velocity）</dt>
+        <dd>遠心力と液体の抵抗が釣り合ったときに粒子が沈む速さ。粒径の 2 乗と、粒子と液体の密度差に比例する。</dd>
+        <dt>ブラウン運動（Brownian motion）</dt>
+        <dd>周囲の液体分子に衝突されて生じる、粒子の不規則な動き。小さい粒子ほど目立つ。</dd>
+        <dt>ペクレ数（Péclet number）</dt>
+        <dd>遠心力による移動と、ブラウン運動による拡散の相対的な強さを表す数。論文では 2 つの方法で定義が異なり、値を直接比べることはできない。</dd>
+        <dt>ブラウニアンラチェット（Brownian ratchet）</dt>
+        <dd>不規則な揺れと非対称な構造を利用し、外からの駆動のもとで一方向への移動を生む仕組み。</dd>
+        <dt>エントロピー障壁（entropic barrier）</dt>
+        <dd>流路が狭まり、粒子の取り得る空間が減ることで生じる通りにくさ。</dd>
+        <dt>分離度（separation resolution、Rs）</dt>
+        <dd>2 種類の粒子の平均の差を、分布の広がりで割った指標。この論文では 1 を超えれば十分に分離したとみなす。</dd>
+        <dt>密度勾配遠心（density gradient centrifugation）</dt>
+        <dd>高濃度の溶質で密度の勾配をつけた液を使い、粒子の密度の違いで分ける方法。</dd>
+      </dl>
+    </section>
+
+    <section class="paper-link">
+      <p class="paper-link__label">原論文</p>
+      <p class="paper-link__title">Simulation of centrifugal separation of particles with equal sedimentation velocities</p>
+      <p><a href="https://arxiv.org/abs/2610.23244" target="_blank" rel="noopener noreferrer">arXiv:2610.23244 を読む（arxiv.org）</a></p>
+    </section>
+
+    <nav class="article__nav">
+      <a href="../index.html">← 記事一覧へ戻る</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p>paper-lens — arXiv 論文の日本語解説</p>
+    </div>
+  </footer>
+</body>
+</html>
