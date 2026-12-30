@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>免疫の「目印」になるペプチドを、相手の型に合わせて設計する — 結合の強さと安定性を両立させる生成モデル「EpiFlow」 — paper-lens</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <p class="site-header__title"><a href="../index.html">paper-lens</a></p>
+    </div>
+  </header>
+
+  <main class="article">
+    <figure class="article__cover">
+      <img src="../assets/2026-12-29-2612.46350-epiflow-target-conditioned-epitope-design-cover.png"
+           alt="「免疫の『目印』を相手の型に合わせて設計する EpiFlow」を 4 つの区画で示すインフォグラフィック。1「課題」は、MHC には多くの型があり、型ごとに結合しやすいペプチドが異なるため、膨大な候補から「安定で、かつ狙った MHC に正確に結合する」配列を見つける必要があることを示す。2「手法」は、ノイズから配列へ少しずつ変えて生成し、MHC の情報を各層に直接注入し、結合の強さと安定性の 2 つの報酬を別々に標準化して足し合わせる流れを示す。3「結果」は、100 種類の MHC での平均 ΔG を棒で比べ、EpiFlow が -46.14 REU で最良、RLpMIEC が -34.60（頻度の高い 13 種類の MHC のみ）、PepPrCLIP が -29.41、PepPPO が -28.96 であることを示す。4 は、追加学習の報酬ごとの ΔG と不安定性指数を、なし -44.07 と 38.90、結合親和性のみ -44.43 と 41.51、安定性のみ -32.24 と 25.61、両方 -46.14 と 33.09 と並べ、両方使うと ΔG が最良になることを示す。下部は「評価はすべて計算上の指標によるもの。実験での検証はこれからの課題」と結ぶ。">
+    </figure>
+
+    <h1 class="article__title">免疫の「目印」になるペプチドを、相手の型に合わせて設計する — 結合の強さと安定性を両立させる生成モデル「EpiFlow」</h1>
+    <div class="article__meta">
+      <span>公開日：2026-12-29</span>
+      <span>arXiv：2612.46350</span>
+      <span>カテゴリ：q-bio.BM</span>
+      <span>著者：Gufeng Yu, Letian Chen, Zhenran Xiao, Junkun Guo, Francesca Grisoni, Yang Yang</span>
+    </div>
+
+    <div class="article__body">
+<h2>この論文のひとことまとめ</h2>
+<p>免疫の目印となる短いペプチド「エピトープ」を、結合相手である MHC 分子の配列に合わせて新しく生成する手法 EpiFlow を提案した論文です。タンパク質の言語モデルを土台にした生成モデルへ MHC の情報を直接注入し、さらに「結合の強さ」と「安定性」の 2 つを報酬として追加学習させます。100 種類の MHC に対する計算上の評価では、結合エネルギーの平均が -46.14 REU（低いほど強い結合）となり、比較した既存手法を上回りました。ただし評価はすべて計算上の指標によるもので、実験での検証はこれからの課題です。</p>
+<h2>なぜこの研究が重要か</h2>
+<p>免疫が異常な細胞などを見つけるときには、MHC（主要組織適合遺伝子複合体、major histocompatibility complex）という分子が鍵を握ります。MHC はペプチド（アミノ酸が短くつながった分子）を結合し、免疫細胞に「提示」します。提示されて免疫応答の起点となるペプチドが、エピトープ（epitope）です。</p>
+<figure class="diagram">
+<svg viewBox="0 0 400 84" width="400" role="img" aria-label="エピトープが提示される仕組みの模式図。ペプチドが MHC に結合し、MHC がそれを免疫細胞に提示する。">
+<defs><marker id="ep-a1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path class="edge-arrow" d="M0,0 L8,3 L0,6 z"></path></marker></defs>
+<rect class="node" x="8" y="30" width="100" height="44" rx="8"></rect>
+<text x="58.0" y="57.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">ペプチド</text>
+<rect class="node" x="150" y="30" width="100" height="44" rx="8"></rect>
+<text x="200.0" y="57.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">MHC</text>
+<rect class="node" x="292" y="30" width="100" height="44" rx="8"></rect>
+<text x="342.0" y="57.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">免疫細胞</text>
+<path class="edge" d="M108,52 L146,52" marker-end="url(#ep-a1)"></path>
+<path class="edge" d="M250,52 L288,52" marker-end="url(#ep-a1)"></path>
+<text x="128" y="22" text-anchor="middle" style="font-size:13px;fill:var(--color-text-muted)">結合</text>
+<text x="270" y="22" text-anchor="middle" style="font-size:13px;fill:var(--color-text-muted)">提示</text>
+</svg>
+<figcaption class="diagram__caption">エピトープが提示される仕組み（模式図）。MHC に提示され、免疫応答の起点となるペプチドがエピトープ。</figcaption>
+</figure>
+<p>この仕組みは、次世代免疫療法の焦点になっています。代表例が、がんネオアンチゲンワクチン（cancer neoantigen vaccine）です。これは、患者ごとの MHC の型に合って結合するペプチドの設計に支えられる免疫療法です。ここで難しいのは、MHC に多くの型があることです。ヒトの MHC は HLA と呼ばれ、型（アレル、allele）ごとに結合しやすいペプチドが異なります。患者ごとの型に合うペプチドを設計できれば、こうした治療の開発を後押しできると期待されます。</p>
+<h2>背景：何が問題だったのか</h2>
+<p>ペプチドと MHC の結合は弱く、相手や文脈によって変わります。そのため、汎用的なペプチド設計の手法をそのまま使っても、治療に役立つものは得にくいと著者らは述べています。必要なのは、膨大な候補の中から「安定で、かつ狙った MHC に正確に結合する」配列を見つけることです。</p>
+<p>論文は既存手法を 3 つに分け、それぞれの限界を挙げています。</p>
+<div class="card-grid">
+<div class="card">
+<p class="card__title">探索ベースの手法</p>
+<p><span class="badge">PepPPO、RLpMIEC</span></p>
+<p>強化学習で結合の報酬を最大化します。報酬に偏りがあるため、化学的に不安定な配列を生みやすくなります。</p>
+</div>
+<div class="card">
+<p class="card__title">二段階の手法</p>
+<p><span class="badge badge--accent-2">PepTune、MOG-DFM</span></p>
+<p>標的を考慮しない生成モデルを、外部の分類器で誘導します。生成と最適化が分かれているため、生成物が自然なペプチドの分布から外れやすくなります。</p>
+</div>
+<div class="card">
+<p class="card__title">タンパク質言語モデルを使う手法</p>
+<p><span class="badge">DPLM、PepMLM、PepPrCLIP</span></p>
+<p>論文は、標的とペプチドを 1 本の配列として扱う間接的な条件付けだと整理しています。この扱いでは MHC の情報が薄まり（context dilution）、明示的な制御が難しくなります。</p>
+</div>
+</div>
+<h2>提案手法：何をしたのか</h2>
+<p>EpiFlow は、標的に合わせて生成する「事前学習」と、望ましい性質へ寄せる「追加学習」の 2 段階で構成されます。</p>
+<figure class="diagram">
+<svg viewBox="0 0 400 632" width="400" role="img" aria-label="EpiFlow の 2 段階の模式図。1 段階目の事前学習では、途中まで崩れた配列を ESM-2 を土台にしたモデルの各ブロックに通し、元のきれいな結合配列を予測する。MHC の配列と時刻から計算した拡大率とずらし幅が、すべてのブロックに直接届く。2 段階目の追加学習では、結合親和性の報酬と安定性の報酬を別々に標準化してから足し合わせ、GRPO でモデルを更新する。">
+<defs><marker id="ep-a2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path class="edge-arrow" d="M0,0 L8,3 L0,6 z"></path></marker></defs>
+<rect x="4" y="4" width="392" height="306" rx="12" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="18" y="29" text-anchor="start" style="font-size:15px;font-weight:700;fill:var(--color-accent-2)">1 事前学習</text>
+<rect class="node" x="178" y="44" width="206" height="36" rx="8"></rect>
+<text x="281.0" y="67.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">途中まで崩れた配列</text>
+<path class="edge" d="M281,80 L281,98" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="178" y="102" width="206" height="28" rx="8"></rect>
+<text x="281.0" y="121.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">ブロック</text>
+<path class="edge" d="M281,130 L281,147" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="178" y="150" width="206" height="28" rx="8"></rect>
+<text x="281.0" y="169.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">ブロック</text>
+<path class="edge" d="M281,178 L281,195" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="178" y="198" width="206" height="28" rx="8"></rect>
+<text x="281.0" y="217.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">ブロック</text>
+<path class="edge" d="M281,226 L281,251" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="178" y="254" width="206" height="38" rx="8"></rect>
+<text x="281.0" y="278.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">元の結合配列を予測</text>
+<rect class="node" x="16" y="133" width="110" height="62" rx="8"></rect>
+<text x="71" y="159" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">MHC の配列</text>
+<text x="71" y="181" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">＋ 時刻</text>
+<path class="edge" d="M126,164 L174,116" marker-end="url(#ep-a2)"></path>
+<path class="edge" d="M126,164 L174,164" marker-end="url(#ep-a2)"></path>
+<path class="edge" d="M126,164 L174,212" marker-end="url(#ep-a2)"></path>
+<text x="71" y="218" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">拡大率・ずらし幅で</text>
+<text x="71" y="235" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">各ブロックを調整</text>
+<path class="edge" d="M200,310 L200,334" marker-end="url(#ep-a2)"></path>
+<rect x="4" y="338" width="392" height="290" rx="12" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="18" y="363" text-anchor="start" style="font-size:15px;font-weight:700;fill:var(--color-accent-2)">2 追加学習</text>
+<rect class="node" x="16" y="376" width="176" height="40" rx="8"></rect>
+<text x="104.0" y="401.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">結合親和性の報酬</text>
+<rect class="node" x="208" y="376" width="176" height="40" rx="8"></rect>
+<text x="296.0" y="401.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">安定性の報酬</text>
+<path class="edge" d="M104,416 L104,436" marker-end="url(#ep-a2)"></path>
+<path class="edge" d="M296,416 L296,436" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="16" y="440" width="176" height="40" rx="8"></rect>
+<text x="104.0" y="465.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">グループ内で標準化</text>
+<rect class="node" x="208" y="440" width="176" height="40" rx="8"></rect>
+<text x="296.0" y="465.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">グループ内で標準化</text>
+<path class="edge" d="M104,480 L160,504" marker-end="url(#ep-a2)"></path>
+<path class="edge" d="M296,480 L240,504" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="100" y="508" width="200" height="38" rx="8"></rect>
+<text x="200.0" y="532.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">足し合わせる</text>
+<path class="edge" d="M200,546 L200,570" marker-end="url(#ep-a2)"></path>
+<rect class="node" x="100" y="574" width="200" height="38" rx="8"></rect>
+<text x="200.0" y="598.0" text-anchor="middle" style="font-size:14px;font-weight:700;fill:var(--color-heading)">GRPO でモデルを更新</text>
+</svg>
+<figcaption class="diagram__caption">EpiFlow の 2 段階（模式図）。MHC の情報は各ブロックに直接届き、2 つの報酬は別々にそろえてから足し合わせる。</figcaption>
+</figure>
+<h3>1. ノイズから配列へ少しずつ変える生成モデル</h3>
+<p>生成の中心は、離散フローマッチング（discrete flow matching）です。これは、ノイズの分布からデータの分布へ、確率を少しずつ移していく生成手法です。アミノ酸のような「種類」で表されるデータを扱えます。</p>
+<p>モデルは、途中まで崩れた配列から元のきれいな結合配列を予測するように学習します。この課題は、タンパク質言語モデル（protein language model）ESM-2 の事前学習で使われた「隠されたアミノ酸の復元」という課題と整合します。そのため、ESM-2 が持つ知識をそのまま引き継げます。使われたのは、約 800 万パラメータの軽量版です。</p>
+<p>生成時には、classifier-free guidance も使います。条件がある場合とない場合の予測の差を強調し、標的に合う配列へ誘導する方法です。</p>
+<h3>2. MHC の情報を各層に直接注入する</h3>
+<p>2 つ目の工夫が、adaptive context modulation（適応的な文脈変調）です。MHC の配列と生成の進み具合（時刻）を 1 つのベクトルにまとめ、そこから「拡大率」と「ずらし幅」を計算します。これを使って、モデルの各ブロックに入る内部表現を調整します。配列を横につなぐ方式と違い、MHC の情報がすべてのブロックに直接届きます。</p>
+<p>調整の量は、学習開始時にはゼロに設定されています。最初は ESM-2 が元のまま動くため、ESM-2 の事前学習で得た知識を壊さずに学習を始められます。著者らはこの初期化を極めて重要だとしています。</p>
+<h3>3. 2 つの報酬を別々にそろえてから合わせる</h3>
+<p>最後に、2 つの報酬を使ってモデルを追加学習します。</p>
+<div class="card-grid">
+<div class="card">
+<p class="card__title">結合親和性の報酬</p>
+<p>結合の強さを予測するモデルが 0〜1 の値を出します。</p>
+</div>
+<div class="card">
+<p class="card__title">安定性の報酬</p>
+<p>不安定性指数（Instability）を使います。これは配列から計算する不安定さの指標で、低いほど安定とみなされ、一般に 40 未満が安定の目安です。EpiFlow では、30 以下なら 0（減点なし）、30 を超えると -1（減点）とします。30 という値は、天然エピトープの分布から経験的に決めたものです。</p>
+</div>
+</div>
+<p>2 つの報酬はスケールが異なります。そこで EpiFlow は、同じグループの生成物の中で報酬ごとに標準化し、そのあとで足し合わせます（decoupled reward normalization）。</p>
+<p>学習には、グループ内の相対的な良し悪しで方策（policy、ここでは生成モデルの振る舞い）を更新する GRPO（group relative policy optimization）という強化学習の方法を用います。同時に、追加学習前のモデルから離れすぎないよう制約もかけます。</p>
+<h2>結果：何が分かったのか</h2>
+<h3>実験の設定</h3>
+<p>データは、ヒトの MHC とペプチドの組 100,178 件です（結合する例が 44,102 件、しない例が 56,076 件）。評価では 100 種類の MHC にそれぞれ 100 本、合計 10,000 本のペプチドを生成しました。立体構造は予測ツールで求め、その構造から結合エネルギー（ΔG）を計算しています。単位は REU（Rosetta Energy Unit）で、低いほど強い結合を表します。</p>
+<div class="stat-grid">
+<div class="stat">
+<p class="stat__value">100,178</p>
+<p class="stat__label">データの件数（ヒトの MHC とペプチドの組）</p>
+</div>
+<div class="stat">
+<p class="stat__value">100</p>
+<p class="stat__label">評価した MHC の種類数</p>
+</div>
+<div class="stat">
+<p class="stat__value">10,000</p>
+<p class="stat__label">評価で生成したペプチドの本数</p>
+</div>
+</div>
+<h3>既存手法との比較</h3>
+<p>主な結果は次のとおりです。</p>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">手法</th><th scope="col">ΔG（REU、低いほど良い）</th><th scope="col">不安定性指数（低いほど良い）</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">EpiFlow（追加学習あり）</th><td class="is-best">-46.14</td><td>33.09</td></tr>
+<tr><th scope="row">EpiFlow（追加学習なし）</th><td>-44.07</td><td>38.90</td></tr>
+<tr><th scope="row">RLpMIEC（MHC 13 種のみ）</th><td>-34.60</td><td>41.54</td></tr>
+<tr><th scope="row">PepPrCLIP</th><td>-29.41</td><td>44.31</td></tr>
+<tr><th scope="row">PepPPO</th><td>-28.96</td><td>36.91</td></tr>
+<tr><th scope="row">DPLM</th><td>-28.10</td><td>94.92</td></tr>
+<tr><th scope="row">PepTune</th><td>-17.67</td><td>17.38</td></tr>
+<tr><th scope="row">MOG-DFM</th><td>49.09</td><td>-56.71</td></tr>
+<tr><th scope="row">PepMLM</th><td>55.87</td><td>42.73</td></tr>
+</tbody>
+</table>
+<p>ΔG は EpiFlow が最も良く、既存手法で最良だった RLpMIEC に対して 33% の改善だと論文は述べています。なお、RLpMIEC の値は頻度の高い 13 種類の MHC に限った結果です。予測構造についての 2 つの指標でも、EpiFlow が全手法の中で最良でした。ペプチド部分の残基ごとの信頼度を示す plDDT と、結合界面の予測品質を示す ipTM です。</p>
+<div class="callout callout--note">
+<span class="callout__icon" aria-hidden="true">!</span>
+<div class="callout__body">
+<p>一方、不安定性指数だけを見ると、PepTune と MOG-DFM のほうが低い値です。ただし MOG-DFM は ΔG が正の値で、結合に失敗しています。著者らは、機能しない配列を生成している可能性を指摘しています。</p>
+</div>
+</div>
+<p>配列の「自然さ」は、アミノ酸の出現頻度が天然エピトープからどれだけずれるかで測ります。ずれは、追加学習なしの EpiFlow が 0.50%、追加学習ありが 1.14% でした。追加学習でずれは増えたものの、PepTune の 5.17% や PepPPO の 2.08% より小さい値です。</p>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">手法</th><th scope="col">天然エピトープからの出現頻度のずれ</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">EpiFlow（追加学習なし）</th><td class="is-best">0.50%</td></tr>
+<tr><th scope="row">EpiFlow（追加学習あり）</th><td>1.14%</td></tr>
+<tr><th scope="row">PepPPO</th><td>2.08%</td></tr>
+<tr><th scope="row">PepTune</th><td>5.17%</td></tr>
+</tbody>
+</table>
+<h3>どの部品が効いているのか</h3>
+<p>構成要素を抜き差しした実験では、2 つの報酬の役割がはっきり表れました。</p>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">追加学習の報酬</th><th scope="col">ΔG（REU）</th><th scope="col">不安定性指数</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">なし</th><td>-44.07</td><td>38.90</td></tr>
+<tr><th scope="row">結合親和性のみ</th><td>-44.43</td><td>41.51</td></tr>
+<tr><th scope="row">安定性のみ</th><td>-32.24</td><td class="is-best">25.61</td></tr>
+<tr><th scope="row">両方</th><td class="is-best">-46.14</td><td>33.09</td></tr>
+</tbody>
+</table>
+<p>結合親和性だけを追うと安定性が悪化し、安定性だけを追うと結合が大きく弱まります。両方を使った場合に、ΔG が最良になりました。</p>
+<p>報酬の合わせ方にも効果がありました。論文によると、単純な重み付き和で学習すると結合親和性が 12% 低下します。別々に標準化する方式では親和性の報酬が安定し、バッチごとの報酬のばらつき（分散）も 65% 減りました。</p>
+<div class="stat-grid">
+<div class="stat">
+<p class="stat__value">12% 低下</p>
+<p class="stat__label">単純な重み付き和で学習したときの結合親和性</p>
+</div>
+<div class="stat">
+<p class="stat__value">65% 減</p>
+<p class="stat__label">別々に標準化したときの、バッチごとの報酬の分散</p>
+</div>
+</div>
+<p>MHC の情報の与え方も重要です。MHC を単純な記号の並び（one-hot 表現）として与えた場合の ΔG は -35.09 REU でした。ESM による表現に替えると、-44.07 REU まで改善しています。</p>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">MHC の与え方</th><th scope="col">ΔG（REU、低いほど良い）</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">one-hot 表現</th><td>-35.09</td></tr>
+<tr><th scope="row">ESM による表現</th><td class="is-best">-44.07</td></tr>
+</tbody>
+</table>
+<h3>個別の設計例</h3>
+<p>免疫療法でよく研究されている 5 つの型についても調べています。HLA-A*02:01 と HLA-A*11:01 では、生成ペプチドの結合エネルギーの中央値が天然ペプチドより低くなりました。ほかの 3 つの型でも、天然ペプチドと競合する水準だとしています。</p>
+<p>具体例として、参照エピトープ YFVAYQATV に対する設計配列 YLVAYQHTV が示されています。結合エネルギーは参照の -54.19 REU に対して -65.14 REU、不安定性指数は 8.89 に対して 0.51 でした。著者らは、2 番目のロイシン（L）が MHC との結合を強めたと説明します。7 番目のヒスチジン（H）は、ペプチドがはまる MHC の溝から突き出しており、免疫細胞に認識される特徴になる可能性があるとしています。ただし、これは予測構造に基づく考察です。</p>
+<figure class="diagram">
+<svg viewBox="0 0 400 132" width="400" role="img" aria-label="参照エピトープ YFVAYQATV と設計配列 YLVAYQHTV の比較。2 番目が F から L に、7 番目が A から H に変わり、ほかの 7 か所は同じ。">
+<text x="74.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">1</text>
+<text x="111.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">2</text>
+<text x="148.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">3</text>
+<text x="185.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">4</text>
+<text x="222.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">5</text>
+<text x="259.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">6</text>
+<text x="296.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">7</text>
+<text x="333.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">8</text>
+<text x="370.5" y="14" text-anchor="middle" style="font-size:12px;fill:var(--color-text-muted)">9</text>
+<text x="8" y="46" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">参照</text>
+<rect x="58" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="74.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">Y</text>
+<rect x="95" y="24" width="33" height="33" rx="6" fill="var(--color-accent-soft)" stroke="var(--color-accent)" stroke-width="2"></rect>
+<text x="111.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-accent)">F</text>
+<rect x="132" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="148.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">V</text>
+<rect x="169" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="185.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">A</text>
+<rect x="206" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="222.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">Y</text>
+<rect x="243" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="259.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">Q</text>
+<rect x="280" y="24" width="33" height="33" rx="6" fill="var(--color-accent-soft)" stroke="var(--color-accent)" stroke-width="2"></rect>
+<text x="296.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-accent)">A</text>
+<rect x="317" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="333.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">T</text>
+<rect x="354" y="24" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="370.5" y="46" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">V</text>
+<text x="8" y="96" text-anchor="start" style="font-size:14px;font-weight:700;fill:var(--color-heading)">設計</text>
+<rect x="58" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="74.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">Y</text>
+<rect x="95" y="74" width="33" height="33" rx="6" fill="var(--color-accent-soft)" stroke="var(--color-accent)" stroke-width="2"></rect>
+<text x="111.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-accent)">L</text>
+<rect x="132" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="148.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">V</text>
+<rect x="169" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="185.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">A</text>
+<rect x="206" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="222.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">Y</text>
+<rect x="243" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="259.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">Q</text>
+<rect x="280" y="74" width="33" height="33" rx="6" fill="var(--color-accent-soft)" stroke="var(--color-accent)" stroke-width="2"></rect>
+<text x="296.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-accent)">H</text>
+<rect x="317" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="333.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">T</text>
+<rect x="354" y="74" width="33" height="33" rx="6" fill="none" stroke="var(--color-border)" stroke-width="1.5"></rect>
+<text x="370.5" y="96" text-anchor="middle" style="font-size:16px;font-weight:700;fill:var(--color-heading)">V</text>
+<text x="111.5" y="124" text-anchor="middle" style="font-size:13px;font-weight:700;fill:var(--color-accent)">F→L</text>
+<text x="296.5" y="124" text-anchor="middle" style="font-size:13px;font-weight:700;fill:var(--color-accent)">A→H</text>
+</svg>
+<figcaption class="diagram__caption">参照エピトープと設計配列の並び。色付きは異なる位置（2 番目と 7 番目）。</figcaption>
+</figure>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">配列</th><th scope="col">ΔG（REU、低いほど良い）</th><th scope="col">不安定性指数（低いほど良い）</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">参照 YFVAYQATV</th><td>-54.19</td><td>8.89</td></tr>
+<tr><th scope="row">設計 YLVAYQHTV</th><td class="is-best">-65.14</td><td class="is-best">0.51</td></tr>
+</tbody>
+</table>
+<h3>データが少ない型、まったくない型への対応</h3>
+<p>学習データに結合例が 1 つしかない 5 つの型でも評価しました。生成ペプチドの平均は、ΔG が -47.87 REU、不安定性指数が 33.76 です。参照ペプチドの平均はそれぞれ -52.16 REU と 54.44 でした。平均で見ると、安定性は参照より良く、結合の強さは参照に及んでいません。</p>
+<p>学習データにまったく含まれない 10 の型では、追加の調整なしで平均 ΔG が -48.56 REU、平均の不安定性指数が 33.80 となりました。ただし型ごとの差は大きく、ΔG は -35.80 から -60.86 REU まで幅があります。</p>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">評価した型</th><th scope="col">ペプチド</th><th scope="col">平均 ΔG（REU）</th><th scope="col">平均の不安定性指数</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">結合例が 1 つしかない 5 つの型</th><td>生成</td><td>-47.87</td><td>33.76</td></tr>
+<tr><th scope="row">結合例が 1 つしかない 5 つの型</th><td>参照</td><td>-52.16</td><td>54.44</td></tr>
+<tr><th scope="row">学習データにない 10 の型</th><td>生成</td><td>-48.56</td><td>33.80</td></tr>
+</tbody>
+</table>
+<h2>意義と限界</h2>
+<p>この研究の意義は、標的に合わせる制御と、タンパク質言語モデルが持つ「自然な配列」の知識を両立させようとした点にあります。著者らは、約 800 万パラメータの軽量なモデルで、6 億 5,000 万パラメータを使う既存手法を上回ったことも強調しています。コードとデータは公開されています。</p>
+<p>著者らは、次の限界を明示しています。</p>
+<div class="card-grid">
+<div class="card">
+<p class="card__title">実験で検証されていない</p>
+<p>評価は計算上の指標に依存しています。臨床的な有効性を確かめるには、実際の実験による検証が必要です。</p>
+</div>
+<div class="card">
+<p class="card__title">扱うのは MHC との結合まで</p>
+<p>最適化の対象は MHC への結合にとどまります。免疫応答には、T 細胞受容体（TCR）がペプチドを認識する段階なども関わります。治療上の可能性を十分に引き出すには、こうした広い免疫の仕組みを今後組み込む必要があるとしています。</p>
+</div>
+</div>
+<p>報酬に使う結合予測器の精度にも注意が必要です。データをランダムに分けた場合、予測と実測の相関（Pearson）は 0.7615 でした。似た型が学習側と評価側にまたがらないよう厳しく分けると、0.6749 に下がります。ただし、この条件で学習し直した予測器を使っても、EpiFlow の ΔG は -45.35 REU で、元の -46.14 REU に近い値でした。</p>
+<table class="compare-table">
+<thead>
+<tr><th scope="col">データの分け方</th><th scope="col">予測と実測の相関（Pearson）</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">ランダムに分割</th><td>0.7615</td></tr>
+<tr><th scope="row">似た型がまたがらないよう厳しく分割</th><td>0.6749</td></tr>
+</tbody>
+</table>
+<h2>まとめ</h2>
+<p>EpiFlow は、MHC の情報を生成モデルの各層に直接注入し、結合の強さと安定性の報酬を別々にそろえて学習させることで、標的に合ったエピトープを設計する手法です。計算上の評価では、100 種類の MHC に対して既存手法を上回る結合エネルギーを示しました。実際に免疫応答を引き起こせるかどうかは、今後の実験と、TCR による認識などを含めた拡張にかかっています。</p>
+    </div>
+
+    <section class="glossary">
+      <h2 class="glossary__title">用語集</h2>
+      <dl>
+<dt>エピトープ（epitope）</dt>
+<dd>MHC に提示され、免疫応答の起点となるペプチド。</dd>
+<dt>MHC / HLA</dt>
+<dd>ペプチドを結合して免疫細胞に提示する分子。ヒトのものを HLA と呼ぶ。</dd>
+<dt>アレル（allele）</dt>
+<dd>遺伝子の型の違い。HLA ではアレルごとに結合しやすいペプチドが異なる。</dd>
+<dt>タンパク質言語モデル（protein language model）</dt>
+<dd>大量のタンパク質配列から、配列の特徴を学習したモデル。本研究では ESM-2 を使用。</dd>
+<dt>離散フローマッチング（discrete flow matching）</dt>
+<dd>ノイズの分布からデータの分布へ確率を移していく生成手法を、種類で表されるデータに適用したもの。</dd>
+<dt>GRPO（group relative policy optimization）</dt>
+<dd>グループ内での相対的な良し悪しをもとに、モデルを更新する強化学習の手法。</dd>
+<dt>ΔG / REU</dt>
+<dd>計算で推定した結合自由エネルギーと、その単位（Rosetta Energy Unit）。低いほど強い結合を表す。</dd>
+<dt>不安定性指数（Instability）</dt>
+<dd>配列から計算する不安定さの指標。一般に 40 未満が安定とされる。</dd>
+<dt>T 細胞受容体（TCR）</dt>
+<dd>T 細胞の表面にあり、MHC に提示されたペプチドを認識する分子。</dd>
+      </dl>
+    </section>
+
+    <section class="paper-link">
+      <p class="paper-link__label">原論文</p>
+      <p class="paper-link__title">EpiFlow: Preference-Aligned Discrete Flow Matching for Target-Conditioned Epitope Design</p>
+      <p><a href="https://arxiv.org/abs/2612.46350" target="_blank" rel="noopener noreferrer">arXiv:2612.46350 を読む（arxiv.org）</a></p>
+    </section>
+
+    <nav class="article__nav">
+      <a href="../index.html">← 記事一覧へ戻る</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p>paper-lens — arXiv 論文の日本語解説</p>
+    </div>
+  </footer>
+</body>
+</html>

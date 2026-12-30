@@ -19,6 +19,21 @@
     <ul class="article-list">
       <li class="article-card">
         <figure class="article-card__thumb">
+          <a href="articles/2026-12-29-2612.46350-epiflow-target-conditioned-epitope-design.html">
+            <img src="assets/2026-12-29-2612.46350-epiflow-target-conditioned-epitope-design-cover.png"
+                 alt="「免疫の『目印』を相手の型に合わせて設計する EpiFlow」を 4 つの区画で示すインフォグラフィック。1「課題」は、MHC には多くの型があり、型ごとに結合しやすいペプチドが異なるため、膨大な候補から「安定で、かつ狙った MHC に正確に結合する」配列を見つける必要があることを示す。2「手法」は、ノイズから配列へ少しずつ変えて生成し、MHC の情報を各層に直接注入し、結合の強さと安定性の 2 つの報酬を別々に標準化して足し合わせる流れを示す。3「結果」は、100 種類の MHC での平均 ΔG を棒で比べ、EpiFlow が -46.14 REU で最良、RLpMIEC が -34.60（頻度の高い 13 種類の MHC のみ）、PepPrCLIP が -29.41、PepPPO が -28.96 であることを示す。4 は、追加学習の報酬ごとの ΔG と不安定性指数を、なし -44.07 と 38.90、結合親和性のみ -44.43 と 41.51、安定性のみ -32.24 と 25.61、両方 -46.14 と 33.09 と並べ、両方使うと ΔG が最良になることを示す。下部は「評価はすべて計算上の指標によるもの。実験での検証はこれからの課題」と結ぶ。">
+          </a>
+        </figure>
+        <div class="article-card__body">
+          <p class="article-card__date">2026-12-29</p>
+          <h2 class="article-card__title">
+            <a href="articles/2026-12-29-2612.46350-epiflow-target-conditioned-epitope-design.html">免疫の「目印」になるペプチドを、相手の型に合わせて設計する — 結合の強さと安定性を両立させる生成モデル「EpiFlow」</a>
+          </h2>
+          <p class="article-card__summary">免疫の目印となる短いペプチド「エピトープ」を、結合相手である MHC 分子の配列に合わせて新しく生成する手法 EpiFlow を提案した論文です。タンパク質の言語モデルを土台にした生成モデルへ MHC の情報を直接注入し、さらに「結合の強さ」と「安定性」の 2 つを報酬として追加学習させます。100 種類の MHC に対する計算上の評価では、結合エネルギーの平均が -46.14 REU（低いほど強い結合）となり、比較した既存手法を上回りました。ただし評価はすべて計算上の指標によるもので、実験での検証はこれからの課題です。</p>
+        </div>
+      </li>
+      <li class="article-card">
+        <figure class="article-card__thumb">
           <a href="articles/2026-12-22-2612.36282-oligobench-foundation-models-oligonucleotide-design.html">
             <img src="assets/2026-12-22-2612.36282-oligobench-foundation-models-oligonucleotide-design-cover.png"
                  alt="「核酸医薬の『効き目を左右する特徴』を LLM は見つけられるか」を 5 つの区画で示すインフォグラフィック。1「課題」は、活性の予測には分子の性質を数値（特徴量）に置き換える必要があり、従来はどの性質を数値にするかをおおむね人が事前に決めてきたことを示す。2「手法」は、分子の表記と標的の全長配列の 2 つを渡し、LLM が特徴量を計算する関数のコードを書き、標的の情報を使わない基準手法に付け足し、固定した予測器と 4 データセットで精度の差を測る流れを示す。3「結果」は、8 モデルすべてが基準を上回ったことを PCC の棒で示し、基準と首位は OpenASO が 0.332 と 0.620（GPT 5.6 Sol）、ASOptimizer が 0.644 と 0.675（Kimi K3）、Huesken が 0.590 と 0.679（GPT 5.6 Sol）、Ichihara が 0.440 と 0.662（GPT 5.6 Sol）で、値はデータセットをまたいで比べられないと注記する。4 は、結合位置を探すよう促す指示がなくても、32 個のコードのうち 31 個が分子と対になる配列を標的 RNA から探したことを示す。5「限界」は、同じ遺伝子が学習とテストの両方に現れる条件での結果で未知の遺伝子での性能は未報告であること、siRNA の 2 データセットではより強い予測器を使うと平均の改善幅が縮んだことを示す。">
